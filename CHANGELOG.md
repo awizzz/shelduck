@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.3.0
+
+Tab groups, an icon for each profile, pastes you can edit, the quick terminal on Linux, and Linux repositories that keep Shelduck up to date.
+
+### Added
+
+- tab groups: right-click a tab to put it in a new group or an existing one. A group has a name and a color, keeps its tabs together in the list, at the top or on the side, and folds away with a click on its name. Right-click the name to rename it, change its color, open a tab in it or close its tabs. Groups come back with your tabs
+- an icon for each custom profile and SSH connection, picked in Settings > Profiles and shown on its tabs and in the menus: server, database, container, cloud, code and a few more, in the profile's color
+- the multi-line paste check lets you change the text before it goes in, or join lines a web page broke (`\`, a backtick or `^` at their end) back into one command. `Ctrl+Enter` pastes from the text box
+- with a screen reader, hear when a command that ran 3 seconds or more finishes, and when any command fails, in any tab. Settings > Terminal > Accessibility can turn it off
+- the quick terminal on Linux: on X11, and on Wayland with desktops that offer global shortcuts to apps (KDE Plasma 6, GNOME 48 and later), which ask you to confirm the shortcut the first time. On Wayland the window opens where the desktop puts it
+- APT and DNF repositories at shelduck.awizz.space, so the .deb and .rpm update with the rest of the system (see the README)
+
+### Changed
+
+- the Windows key is called Super in the Linux settings
+
 ## 3.2.0
 
 One history for every shell, pane recordings, a portable copy that stays portable, and tabs you move from the keyboard.
