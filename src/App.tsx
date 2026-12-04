@@ -40,7 +40,7 @@ import { matchesShortcut } from "./keys";
 import { getPane } from "./paneRegistry";
 import { SILENCE_SECONDS, TabWatcher } from "./tabWatch";
 import { forgetScreens, pruneScreens, restoredLine, saveScreens, screenKey, withScreens } from "./screens";
-import { fileManagerName, isWindows } from "./platform";
+import { fileManagerName, isWindows, platform } from "./platform";
 import ResizeEdges from "./components/ResizeEdges";
 import BackgroundImage from "./components/BackgroundImage";
 import type { PaletteCommand } from "./components/CommandPalette";
@@ -370,6 +370,7 @@ export default function App() {
     root.dataset.density = preferences.tabDensity;
     root.dataset.background = drawn.backgroundMode === "mica" && (micaFailed || !isWindows) ? "solid" : drawn.backgroundMode;
     root.dataset.host = nativeHost ? "native" : "browser";
+    root.dataset.platform = platform;
     root.style.setProperty("--on-accent", readableOn(activeLook.accent));
     root.style.setProperty("--term-surface", surface >= 1 ? theme.background : `color-mix(in srgb, ${theme.background} ${Math.round(surface * 100)}%, transparent)`);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.background);
@@ -2123,7 +2124,7 @@ export default function App() {
         event.target.value = "";
         if (file) void playRecording(file);
       }} />
-      {nativeHost && !isWindows && !isQuickTerminal && <ResizeEdges />}
+      {nativeHost && platform === "linux" && !isQuickTerminal && <ResizeEdges />}
       {drawn.backgroundMode === "image" && backgroundUrl && <BackgroundImage url={backgroundUrl} look={drawn} />}
       <Titlebar
         tabs={tabs}

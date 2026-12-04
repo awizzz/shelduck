@@ -1,3 +1,4 @@
+import { platform } from "../platform";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { isTauri } from "@tauri-apps/api/core";
@@ -380,7 +381,7 @@ export default function Titlebar({
         <div className="window-controls">
           <button type="button" onClick={onHide} aria-label={t("Hide the quick terminal")} title={t("Hide")} tabIndex={-1}><ChevronsUp size={16} strokeWidth={1.7} /></button>
         </div>
-      ) : (
+      ) : platform === "macos" ? null : (
         <div className="window-controls">
           <button type="button" onClick={() => windowAction("minimize")} aria-label={t("Minimize")} tabIndex={-1}><WindowIcon type="min" /></button>
           <button type="button" onClick={() => windowAction("maximize")} aria-label={t("Maximize")} tabIndex={-1}><WindowIcon type="max" /></button>

@@ -1403,3 +1403,6 @@ kbd { font: inherit; }
 .offer { position: fixed; z-index: 140; left: 50%; bottom: 20px; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); padding: 6px 6px 6px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-l); background: var(--surface); box-shadow: var(--shadow-popover); color: var(--text); font-size: 12.5px; transform: translateX(-50%); animation: fade-in var(--dur-2) var(--ease-out); }
 .offer > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .toast:has(~ .offer) { bottom: 64px; }
+
+/* macOS draws its own window buttons at the top left, over the tab bar: room is left for them. */
+:root[data-platform="macos"][data-host="native"] .titlebar { padding-left: 78px; }
