@@ -2407,7 +2407,7 @@ export default function App() {
           sync={syncsSettings ? { problem: syncProblem, choose: () => void chooseSyncFile() } : undefined}
           settingsFile={settingsFile ? { ...settingsFile, open: openSettingsFile } : undefined}
           account={account}
-          onAccountChange={syncsSettings ? changeAccount : undefined}
+          onAccountChange={savesSession && !isTabsWindow ? changeAccount : undefined}
           cloudProblem={cloudProblem}
           onWorkspacesChange={changeWorkspaces}
           administrator={isAdministrator}
