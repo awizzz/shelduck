@@ -1,9 +1,11 @@
+import { platform } from "../platform";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ChevronDown, ChevronRight, ChevronsUp, Eye, Hourglass, Pin, Plus, Search, Settings2, ShieldAlert, X } from "lucide-react";
 import ProfileIcon from "./ProfileIcon";
+import { plural, t } from "../i18n";
 import { tabColorValue } from "../themes";
 import type { TerminalTab } from "../types";
 import type { Progress } from "../progress";
@@ -60,7 +62,7 @@ function TabProgress({ progress }: { progress: Progress }) {
     <span
       className={`tab__progress is-${progress.state}`}
       role="progressbar"
-      aria-label={progressLabels[progress.state]}
+      aria-label={t(progressLabels[progress.state])}
       aria-valuenow={percent}
       aria-valuemin={0}
       aria-valuemax={100}
@@ -101,7 +103,7 @@ function TabRename({ tab, onCommit, onCancel }: { tab: TerminalTab; onCommit: (n
       maxLength={120}
       spellCheck={false}
       placeholder={tab.title}
-      aria-label="Tab name"
+      aria-label={t("Tab name")}
       onChange={(event) => setValue(event.target.value)}
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -230,7 +232,7 @@ export default function Titlebar({
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
   const activeTitle = activeTab ? tabTitle(activeTab) : "";
   const strip = (
-      <div ref={stripRef} className="tab-strip" role="tablist" aria-label="Terminal tabs" aria-orientation={sidebar ? "vertical" : "horizontal"} data-tauri-drag-region={sidebar ? undefined : true}>
+      <div ref={stripRef} className="tab-strip" role="tablist" aria-label={t("Terminal tabs")} aria-orientation={sidebar ? "vertical" : "horizontal"} data-tauri-drag-region={sidebar ? undefined : true}>
         {tabs.map((tab, index) => {
           const group = tab.group;
           const startsGroup = group && tabs[index - 1]?.group?.id !== group.id;
@@ -240,7 +242,7 @@ export default function Titlebar({
                 className="tab-group__button"
                 type="button"
                 aria-expanded={!group.folded}
-                title={group.folded ? `Show the tabs of ${group.name}` : `Fold ${group.name} away`}
+                title={group.folded ? t("Show the tabs of {name}", { name: group.name }) : t("Fold {name} away", { name: group.name })}
                 onClick={() => onToggleGroup(group.id)}
                 onContextMenu={(event) => {
                   event.preventDefault();
@@ -268,18 +270,18 @@ export default function Titlebar({
                 ? <TabRename tab={tab} onCommit={(name) => { onRename(tab.id, name); onRenameEnd(); }} onCancel={onRenameEnd} />
                 : <span className="tab__title">{title}</span>}
               {tab.panes.length > 1 && (
-                <span className={`tab__panes ${tab.zoomedPaneId ? "is-zoomed" : ""}`} aria-label={tab.zoomedPaneId ? `1 of ${tab.panes.length} panes shown` : `${tab.panes.length} panes`} title={tab.zoomedPaneId ? "One pane fills the tab" : undefined}>
+                <span className={`tab__panes ${tab.zoomedPaneId ? "is-zoomed" : ""}`} aria-label={tab.zoomedPaneId ? t("1 of {count} panes shown", { count: tab.panes.length }) : plural(tab.panes.length, "{count} pane", "{count} panes")} title={tab.zoomedPaneId ? t("One pane fills the tab") : undefined}>
                   {tab.zoomedPaneId ? `1/${tab.panes.length}` : tab.panes.length}
                 </span>
               )}
               {tab.watch && (
-                <span className="tab__watch" role="img" aria-label={tab.watch === "output" ? "Watching for output" : "Watching for silence"} title={tab.watch === "output" ? "Watching for output" : "Watching for silence"}>
+                <span className="tab__watch" role="img" aria-label={tab.watch === "output" ? t("Watching for output") : t("Watching for silence")} title={tab.watch === "output" ? t("Watching for output") : t("Watching for silence")}>
                   {tab.watch === "output" ? <Eye size={12} strokeWidth={2} /> : <Hourglass size={12} strokeWidth={2} />}
                 </span>
               )}
               {!active && finished.has(tab.id)
-                ? <span className={`tab__done ${finished.get(tab.id) ? "" : "is-failed"}`} aria-label={finished.get(tab.id) ? "Command finished" : "Command failed"} />
-                : activity.has(tab.id) && !active && <span className="tab__activity" aria-label="New output" />}
+                ? <span className={`tab__done ${finished.get(tab.id) ? "" : "is-failed"}`} aria-label={finished.get(tab.id) ? t("Command finished") : t("Command failed")} />
+                : activity.has(tab.id) && !active && <span className="tab__activity" aria-label={t("New output")} />}
             </>
           );
           return [header, (
@@ -328,11 +330,11 @@ export default function Titlebar({
                 </button>
               )}
               {tab.pinned ? (
-                <button className="tab__close tab__pin" type="button" tabIndex={-1} onClick={() => onUnpinTab(tab.id)} aria-label={`Unpin ${title}`} title="Pinned: click to unpin">
+                <button className="tab__close tab__pin" type="button" tabIndex={-1} onClick={() => onUnpinTab(tab.id)} aria-label={t("Unpin {title}", { title })} title={t("Pinned: click to unpin")}>
                   <Pin size={12} strokeWidth={1.8} />
                 </button>
               ) : (
-                <button className="tab__close" type="button" tabIndex={-1} onClick={() => onCloseTab(tab.id)} aria-label={`Close ${title}`}>
+                <button className="tab__close" type="button" tabIndex={-1} onClick={() => onCloseTab(tab.id)} aria-label={t("Close {title}", { title })}>
                   <X size={13} strokeWidth={1.8} />
                 </button>
               )}
@@ -341,13 +343,13 @@ export default function Titlebar({
         })}
 
         <div className="new-tab">
-          <button type="button" onClick={onNewTab} aria-label="New tab" title={`New tab (${newTabShortcut})`}><Plus size={16} strokeWidth={1.7} /></button>
+          <button type="button" onClick={onNewTab} aria-label={t("New tab")} title={`${t("New tab")} (${newTabShortcut})`}><Plus size={16} strokeWidth={1.7} /></button>
           <button
             ref={menuButtonRef}
             type="button"
-            aria-label="Open a profile"
+            aria-label={t("Open a profile")}
             aria-haspopup="menu"
-            title="Open a profile"
+            title={t("Open a profile")}
             onClick={() => {
               const rect = menuButtonRef.current?.getBoundingClientRect();
               if (rect) onOpenProfileMenu(rect.left, rect.bottom + 4);
@@ -362,28 +364,28 @@ export default function Titlebar({
   return (
     <header className="titlebar">
       {administrator && (
-        <span className="admin-badge" data-tauri-drag-region title="Every shell in this window runs as administrator">
+        <span className="admin-badge" data-tauri-drag-region title={t("Every shell in this window runs as administrator")}>
           <ShieldAlert size={14} strokeWidth={2} aria-hidden="true" />
-          Administrator
+          {t("Administrator")}
         </span>
       )}
       {sidebar ? createPortal(strip, sidebar) : strip}
       {sidebar && <div className="titlebar__title" data-tauri-drag-region>{activeTitle}</div>}
 
       <div className="titlebar__actions">
-        <button className="icon-button" type="button" onClick={onOpenPalette} aria-label="Command palette" title={`Command palette (${paletteShortcut})`}><Search size={15} strokeWidth={1.8} /></button>
-        <button className="icon-button" type="button" onClick={onOpenSettings} aria-label="Settings" title={`Settings (${settingsShortcut})`}><Settings2 size={15} strokeWidth={1.8} /></button>
+        <button className="icon-button" type="button" onClick={onOpenPalette} aria-label={t("Command palette")} title={`${t("Command palette")} (${paletteShortcut})`}><Search size={15} strokeWidth={1.8} /></button>
+        <button className="icon-button" type="button" onClick={onOpenSettings} aria-label={t("Settings")} title={`${t("Settings")} (${settingsShortcut})`}><Settings2 size={15} strokeWidth={1.8} /></button>
       </div>
 
       {quick ? (
         <div className="window-controls">
-          <button type="button" onClick={onHide} aria-label="Hide the quick terminal" title="Hide" tabIndex={-1}><ChevronsUp size={16} strokeWidth={1.7} /></button>
+          <button type="button" onClick={onHide} aria-label={t("Hide the quick terminal")} title={t("Hide")} tabIndex={-1}><ChevronsUp size={16} strokeWidth={1.7} /></button>
         </div>
-      ) : (
+      ) : platform === "macos" ? null : (
         <div className="window-controls">
-          <button type="button" onClick={() => windowAction("minimize")} aria-label="Minimize" tabIndex={-1}><WindowIcon type="min" /></button>
-          <button type="button" onClick={() => windowAction("maximize")} aria-label="Maximize" tabIndex={-1}><WindowIcon type="max" /></button>
-          <button className="window-controls__close" type="button" onClick={() => windowAction("close")} aria-label="Close" tabIndex={-1}><WindowIcon type="close" /></button>
+          <button type="button" onClick={() => windowAction("minimize")} aria-label={t("Minimize")} tabIndex={-1}><WindowIcon type="min" /></button>
+          <button type="button" onClick={() => windowAction("maximize")} aria-label={t("Maximize")} tabIndex={-1}><WindowIcon type="max" /></button>
+          <button className="window-controls__close" type="button" onClick={() => windowAction("close")} aria-label={t("Close")} tabIndex={-1}><WindowIcon type="close" /></button>
         </div>
       )}
     </header>

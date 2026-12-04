@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Keys from "./Keys";
+import { t } from "../i18n";
 
 export interface MenuItem {
   id: string;
@@ -168,7 +169,7 @@ export default function Menu({ x, y, entries, label, width = 260, onClose }: Men
               type="button"
               className="menu__alternate"
               tabIndex={-1}
-              aria-label={`${entry.alternate.label}: ${entry.label}`}
+              aria-label={t("{action}: {item}", { action: entry.alternate.label, item: entry.label })}
               title={`${entry.alternate.label} (Shift+Enter)`}
               onMouseEnter={() => setActive(itemIndex)}
               onClick={() => run(entry, true)}

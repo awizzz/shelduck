@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { sanitizePreferences } from "./preferences";
 import { sanitizeWorkspaces, type Workspace } from "./workspaces";
 import type { AppearancePreferences } from "./types";
@@ -23,11 +24,11 @@ export function readBackup(text: string): Backup {
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error("This file isn't a Shelduck backup.");
+    throw new Error(t("This file isn't a Shelduck backup."));
   }
   const document = parsed as { app?: unknown; kind?: unknown; savedAt?: unknown; preferences?: unknown; workspaces?: unknown };
   if (typeof parsed !== "object" || parsed === null || !APP_NAMES.includes(document.app as string) || document.kind !== "backup") {
-    throw new Error("This file isn't a Shelduck backup.");
+    throw new Error(t("This file isn't a Shelduck backup."));
   }
   const restored = sanitizePreferences(document.preferences);
   return {

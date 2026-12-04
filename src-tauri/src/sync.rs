@@ -95,6 +95,16 @@ pub fn write_sync_file(path: String, contents: String) -> Result<u64, String> {
     Ok(modified(&path).unwrap_or(0))
 }
 
+/// Where the settings are kept as JSON for people who'd rather edit a file: next to the
+/// app's other settings, or in a portable copy's folder. The folder is made if need be.
+#[tauri::command]
+pub fn settings_file_path(app: tauri::AppHandle) -> Option<String> {
+    use tauri::Manager;
+    let folder = crate::portable::or(app.path().app_config_dir().ok())?;
+    fs::create_dir_all(&folder).ok()?;
+    Some(folder.join("settings.json").display().to_string())
+}
+
 /// When the file last changed, to look for changes made on another PC.
 #[tauri::command]
 pub fn sync_file_modified(path: String) -> Option<u64> {

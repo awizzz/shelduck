@@ -1,6 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import type { FinishedCommand } from "./components/TerminalPane";
+import { plural, t } from "./i18n";
 
 /** `4 s`, `2 min 5 s`, `1 h 3 min`. */
 export function formatDuration(seconds: number): string {
@@ -27,11 +28,13 @@ export function commandMarkdown(command: string, output: string): string {
 
 /** The text of the notification for a command that finished. */
 export function finishedMessage(finished: FinishedCommand, tabTitle: string): { title: string; body: string } {
-  const command = finished.command.trim() || "Command";
+  const command = finished.command.trim();
   const failed = finished.code !== null && finished.code !== 0;
-  const title = failed ? `${command} failed` : `${command} finished`;
+  const title = command
+    ? failed ? t("{command} failed", { command }) : t("{command} finished", { command })
+    : failed ? t("Command failed") : t("Command finished");
   const details = [formatDuration(finished.seconds), tabTitle];
-  if (failed) details.push(`exit code ${finished.code}`);
+  if (failed) details.push(t("exit code {code}", { code: String(finished.code) }));
   return { title, body: details.join(" · ") };
 }
 
@@ -42,18 +45,22 @@ export const ANNOUNCED_AFTER_SECONDS = 3;
 export function spokenMessage(finished: FinishedCommand, tabTitle: string): string | null {
   const failed = finished.code !== null && finished.code !== 0;
   if (!failed && finished.seconds < ANNOUNCED_AFTER_SECONDS) return null;
-  const command = (finished.line ?? finished.command).trim() || "The command";
+  const command = (finished.line ?? finished.command).trim() || t("The command");
   return failed
-    ? `${command} failed, exit code ${finished.code}, in ${tabTitle}.`
-    : `${command} finished in ${spokenDuration(finished.seconds)}, in ${tabTitle}.`;
+    ? t("{command} failed, exit code {code}, in {tab}.", { command, code: String(finished.code), tab: tabTitle })
+    : t("{command} finished in {duration}, in {tab}.", { command, duration: spokenDuration(finished.seconds), tab: tabTitle });
 }
 
 /** "1 minute 5 seconds", for a voice rather than a label. */
 export function spokenDuration(seconds: number): string {
   const total = Math.max(0, Math.round(seconds));
-  const units: Array<[number, string]> = [[Math.floor(total / 3600), "hour"], [Math.floor(total / 60) % 60, "minute"], [total % 60, "second"]];
-  const said = units.filter(([count]) => count > 0).slice(0, 2).map(([count, unit]) => `${count} ${unit}${count === 1 ? "" : "s"}`);
-  return said.join(" ") || "0 seconds";
+  const units: Array<[number, string, string]> = [
+    [Math.floor(total / 3600), "{count} hour", "{count} hours"],
+    [Math.floor(total / 60) % 60, "{count} minute", "{count} minutes"],
+    [total % 60, "{count} second", "{count} seconds"],
+  ];
+  const said = units.filter(([count]) => count > 0).slice(0, 2).map(([count, one, many]) => plural(count, one, many));
+  return said.join(" ") || t("0 seconds");
 }
 
 let permission: Promise<boolean> | undefined;

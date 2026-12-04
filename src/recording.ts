@@ -3,6 +3,7 @@
  * is a JSON header line, then one JSON line per event: `[seconds, "o", output]` for what
  * the program printed, `[seconds, "r", "COLSxROWS"]` when the pane changed size.
  */
+import { t } from "./i18n";
 
 export interface CastEvent {
   /** Seconds from the start. */
@@ -80,14 +81,14 @@ export function parseCast(text: string): Cast {
   try {
     header = JSON.parse(lines[0] ?? "");
   } catch {
-    throw new Error(NOT_A_RECORDING);
+    throw new Error(t(NOT_A_RECORDING));
   }
-  if (typeof header !== "object" || header === null) throw new Error(NOT_A_RECORDING);
+  if (typeof header !== "object" || header === null) throw new Error(t(NOT_A_RECORDING));
   const events: CastEvent[] = [];
   const term = typeof header.term === "object" && header.term !== null ? header.term as Record<string, unknown> : {};
   const width = size(header.version === 3 ? term.cols : header.width);
   const height = size(header.version === 3 ? term.rows : header.height);
-  if (!width || !height) throw new Error(NOT_A_RECORDING);
+  if (!width || !height) throw new Error(t(NOT_A_RECORDING));
 
   if (header.version === 1) {
     // One JSON document: delays between chunks in `stdout`.
@@ -112,7 +113,7 @@ export function parseCast(text: string): Cast {
       if (entry[1] === "o" || entry[1] === "r") events.push({ time, type: entry[1], data: entry[2] });
     }
   } else {
-    throw new Error(NOT_A_RECORDING);
+    throw new Error(t(NOT_A_RECORDING));
   }
 
   const limit = typeof header.idle_time_limit === "number" && header.idle_time_limit > 0 ? header.idle_time_limit : undefined;

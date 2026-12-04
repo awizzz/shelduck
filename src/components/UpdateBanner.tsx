@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowUpRight, Download, X } from "lucide-react";
 import { openExternal } from "../external";
+import { t } from "../i18n";
 import { installUpdate, type UpdateInfo } from "../updates";
 
 interface UpdateBannerProps {
@@ -28,28 +29,28 @@ export default function UpdateBanner({ update, onDismiss }: UpdateBannerProps) {
       <div className="update__header">
         <div className="update__icon" aria-hidden="true"><Download size={16} /></div>
         <div>
-          <p className="update__title">Shelduck {update.version} is available</p>
+          <p className="update__title">{t("Shelduck {version} is available", { version: update.version })}</p>
           <p className="update__text">
             {error ?? (installing
-              ? "Downloading and checking the update. The app restarts when it's installed."
-              : `You have ${update.current}.`)}
+              ? t("Downloading and checking the update. The app restarts when it's installed.")
+              : t("You have {version}.", { version: update.current }))}
           </p>
         </div>
       </div>
       <div className="update__actions">
         <button className="button button--link" type="button" onClick={() => openExternal(update.url)}>
-          What's new<ArrowUpRight size={13} />
+          {t("What's new")}<ArrowUpRight size={13} />
         </button>
         <span className="update__spacer" />
-        {!installing && <button className="button" type="button" onClick={onDismiss}>Later</button>}
+        {!installing && <button className="button" type="button" onClick={onDismiss}>{t("Later")}</button>}
         {manual
-          ? <button className="button button--primary" type="button" onClick={() => openExternal(update.url)}>Download</button>
+          ? <button className="button button--primary" type="button" onClick={() => openExternal(update.url)}>{t("Download")}</button>
           : <button className={`button button--primary ${installing ? "is-busy" : ""}`} type="button" disabled={installing} onClick={install}>
-              {installing ? "Installing…" : error ? "Try again" : "Install and restart"}
+              {installing ? t("Installing…") : error ? t("Try again") : t("Install and restart")}
             </button>}
       </div>
       {!installing && (
-        <button className="update__close icon-button" type="button" aria-label="Dismiss" onClick={onDismiss}><X size={14} /></button>
+        <button className="update__close icon-button" type="button" aria-label={t("Dismiss")} onClick={onDismiss}><X size={14} /></button>
       )}
     </aside>
   );

@@ -2,6 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { IBufferLine, ILink, Terminal } from "@xterm/xterm";
 import { findPathCandidates, type PathCandidate } from "./filePaths";
 import type { AppearancePreferences } from "./types";
+import { t } from "./i18n";
 
 interface FoundPath {
   index: number;
@@ -34,7 +35,7 @@ async function existing(cwd: string | undefined, candidates: PathCandidate[]): P
 }
 
 export async function openPath(path: string, line: number | undefined, column: number | undefined, preferences: AppearancePreferences): Promise<void> {
-  if (!isTauri()) throw new Error("Files open from the desktop app");
+  if (!isTauri()) throw new Error(t("Files open from the desktop app"));
   await invoke("open_path", { path, line: line ?? null, column: column ?? null, opener: preferences.fileOpener, command: preferences.fileOpenerCommand });
 }
 

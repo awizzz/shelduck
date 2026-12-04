@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { Terminal, type IMarker } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -12,7 +12,7 @@ import { SerializeAddon } from "@xterm/addon-serialize";
 import { adjacentPrompt, commandOnPromptLine, decodeCommandLine, joinLines } from "../commandMarks";
 import { ClipboardCheck, Copy, FileText, Lock, RotateCcw, X } from "lucide-react";
 import { openExternal } from "../external";
-import { folderFromReport } from "../folders";
+import { folderFromReport, remoteFolderFromReport } from "../folders";
 import { openPath, registerFileLinks } from "../fileLinks";
 import { registerPane, type FoundLine } from "../paneRegistry";
 import { windowsBuild } from "../platform";
@@ -20,6 +20,7 @@ import { editedPaste, isPaste, isTerminalReport, joinPastedLines, pasteLineCount
 import { previewSession } from "../preview-session";
 import { startLog, type PaneLog } from "../paneLog";
 import { startRecorder, type Recorder } from "../recording";
+import { kittyGraphics } from "../kittyGraphics";
 import { commandInput } from "../savedCommands";
 import { commandMarkdown, formatElapsed } from "../notify";
 import { mix } from "../color";
@@ -27,6 +28,7 @@ import { startHighlights } from "../highlights";
 import { startMarkMode, type MarkMode } from "../markMode";
 import { folderParts } from "../recentFolders";
 import { drawsText } from "../splash";
+import { t } from "../i18n";
 import { parseProgress, type Progress } from "../progress";
 import { resolveTheme, xtermTheme } from "../themes";
 import { loadWebgl } from "../webgl";
@@ -135,6 +137,11 @@ function isControlLetter(event: KeyboardEvent, letter: "c" | "v" | "z"): boolean
 const SHELDUCK_PROMPT = "\x1b[1;34m~/projects/app\x1b[0m \x1b[2mon\x1b[0m \x1b[1;35m\ue725 main\x1b[0m \x1b[33m!1\x1b[0m \x1b[2m?1\x1b[0m\r\n\x1b[1;31m❯\x1b[0m ";
 const POWERSHELL_PROMPT = "\x1b[34mPS\x1b[0m C:\\Users\\you> ";
 
+/** `text` with each `{name}` in it replaced by the element of that name, such as a keycap. */
+function withElements(text: string, elements: Record<string, ReactNode>): ReactNode[] {
+  return text.split(/\{(\w+)\}/).map((part, index) => index % 2 ? <Fragment key={index}>{elements[part]}</Fragment> : part);
+}
+
 function previewPrompt(profile: TerminalProfile): string {
   return profile.kind === "shelduck" ? SHELDUCK_PROMPT : POWERSHELL_PROMPT;
 }
@@ -237,6 +244,8 @@ export default function TerminalPane({
   const callbacksRef = useRef({ onFontSizeDelta, onPaneZoom, onTitleChange, onActivity, onOutput, onSearchResult, onContextMenu, onCommandFinished, onNotify, onFolderChange, onInput, onNotice, onReady, onProgress, onLog, onRecord, onHighlight });
   /** The shell's folder, from its OSC 7 reports; relative paths in its output start there. */
   const folderRef = useRef(startIn);
+  /** The folder a shell on a server last reported, over SSH. */
+  const remoteFolderRef = useRef<string | null>(null);
   const [connectionState, setConnectionState] = useState<ConnectionState>("starting");
   const [exitCode, setExitCode] = useState<number | null>(null);
   /** Seconds before a dropped SSH connection starts again, while it counts down. */
@@ -600,6 +609,7 @@ export default function TerminalPane({
         folderRef.current = folder;
         callbacksRef.current.onFolderChange(folder);
       }
+      remoteFolderRef.current = remoteFolderFromReport(data) ?? remoteFolderRef.current;
       return true;
     });
     const searchDisposable = search.onDidChangeResults(({ resultIndex, resultCount }) => {
@@ -638,7 +648,7 @@ export default function TerminalPane({
 
     const typed = (data: string) => {
       if (locked(data)) {
-        if (Date.now() - toldLocked > 3000) callbacksRef.current.onNotice?.("This pane is read-only: unlock it from its right-click menu");
+        if (Date.now() - toldLocked > 3000) callbacksRef.current.onNotice?.(t("This pane is read-only: unlock it from its right-click menu"));
         toldLocked = Date.now();
         return;
       }
@@ -689,12 +699,17 @@ export default function TerminalPane({
 
     if (isTauri()) {
       const channel = new Channel<PtyEvent>();
+      // Kitty images become iTerm2 ones, which xterm.js draws; with images off they're dropped.
+      const kitty = kittyGraphics((reply) => {
+        if (preferencesRef.current.terminalImages) writeRaw(reply);
+      });
       channel.onmessage = (message) => {
         if (disposed) return;
         if (message.event === "output" && message.data.chunk) {
+          const chunk = kitty.transform(message.data.chunk);
           // Ready once xterm has taken the text in; it is drawn on the next frame.
-          if (!drawn && drawsText(message.data.chunk)) terminal.write(message.data.chunk, ready);
-          else terminal.write(message.data.chunk);
+          if (!drawn && drawsText(chunk)) terminal.write(chunk, ready);
+          else terminal.write(chunk);
           recorderRef.current?.output(message.data.chunk);
           if (!visibleRef.current) callbacksRef.current.onActivity();
           callbacksRef.current.onOutput?.();
@@ -957,6 +972,7 @@ export default function TerminalPane({
     const unregister = registerPane(paneId, {
       markMode: startMarking,
       fullScreen: () => terminal.buffer.active.type === "alternate",
+      remoteFolder: () => remoteFolderRef.current ?? undefined,
       screen: () => screenRef.current(),
       startLog: (name: string) => void startLogging(name),
       stopLog: stopLogging,
@@ -1246,32 +1262,32 @@ export default function TerminalPane({
       style={{ padding: preferences.terminalPadding }}
       data-state={connectionState}
       data-mark-mode={marking || undefined}
-      aria-label={`${profile.name} terminal`}
+      aria-label={t("{name} terminal", { name: profile.name })}
       onMouseDown={onFocus}
     >
       <div ref={hostRef} className="terminal__host" />
       {readOnly && (
-        <div className="terminal__chip terminal__locked" role="status" title="Keys, pastes and broadcasts don't reach this shell">
-          <Lock size={12} strokeWidth={2} aria-hidden="true" />Read-only
+        <div className="terminal__chip terminal__locked" role="status" title={t("Keys, pastes and broadcasts don't reach this shell")}>
+          <Lock size={12} strokeWidth={2} aria-hidden="true" />{t("Read-only")}
         </div>
       )}
       {marking && (
         <div className="terminal__chip terminal__mark" role="status">
-          Mark mode: arrows move, Shift selects, <kbd>Enter</kbd> copies, <kbd>Esc</kbd> leaves
+          {withElements(t("Mark mode: arrows move, Shift selects, {enter} copies, {esc} leaves"), { enter: <kbd>Enter</kbd>, esc: <kbd>Esc</kbd> })}
         </div>
       )}
       {logFile && (
-        <div className="terminal__chip terminal__log" role="status" title={`Logging to ${logFile.path}`} onMouseDown={(event) => event.stopPropagation()}>
+        <div className="terminal__chip terminal__log" role="status" title={t("Logging to {path}", { path: logFile.path })} onMouseDown={(event) => event.stopPropagation()}>
           <span className="terminal__log-dot" aria-hidden="true" />
           <span className="terminal__log-name">{logFile.name}</span>
-          <button type="button" title="Stop logging" aria-label="Stop logging" onClick={() => { stopLogRef.current(); terminalRef.current?.focus(); }}><X size={12} strokeWidth={2} /></button>
+          <button type="button" title={t("Stop logging")} aria-label={t("Stop logging")} onClick={() => { stopLogRef.current(); terminalRef.current?.focus(); }}><X size={12} strokeWidth={2} /></button>
         </div>
       )}
       {recordFile && (
-        <div className={`terminal__chip terminal__log ${logFile ? "terminal__log--second" : ""}`} role="status" title={`Recording to ${recordFile.path}`} onMouseDown={(event) => event.stopPropagation()}>
+        <div className={`terminal__chip terminal__log ${logFile ? "terminal__log--second" : ""}`} role="status" title={t("Recording to {path}", { path: recordFile.path })} onMouseDown={(event) => event.stopPropagation()}>
           <span className="terminal__log-dot" aria-hidden="true" />
           <span className="terminal__log-name">{recordFile.name}</span>
-          <button type="button" title="Stop recording" aria-label="Stop recording" onClick={() => { stopRecordRef.current(); terminalRef.current?.focus(); }}><X size={12} strokeWidth={2} /></button>
+          <button type="button" title={t("Stop recording")} aria-label={t("Stop recording")} onClick={() => { stopRecordRef.current(); terminalRef.current?.focus(); }}><X size={12} strokeWidth={2} /></button>
         </div>
       )}
       {block && (
@@ -1279,42 +1295,42 @@ export default function TerminalPane({
           <div className="command-block" style={{ top: block.top, height: block.height }} aria-hidden="true" />
           <div className="command-block__actions" style={{ top: block.top }} onMouseDown={(event) => { event.preventDefault(); event.stopPropagation(); }}>
             {block.seconds !== undefined && (
-              <span className={`command-block__meta ${block.code ? "is-failed" : ""}`} title={block.code ? `Failed with exit code ${block.code}` : "Finished"}>
-                {block.code ? `exit ${block.code} · ` : ""}{formatElapsed(block.seconds)}
+              <span className={`command-block__meta ${block.code ? "is-failed" : ""}`} title={block.code ? t("Failed with exit code {code}", { code: block.code }) : t("Finished")}>
+                {block.code ? `${t("exit {code}", { code: block.code })} · ` : ""}{formatElapsed(block.seconds)}
               </span>
             )}
-            <button type="button" title="Copy command" aria-label="Copy command" onClick={() => { void navigator.clipboard?.writeText(blockActionsRef.current.command()); terminalRef.current?.focus(); }}><Copy size={13} strokeWidth={1.8} /></button>
-            <button type="button" title="Copy output" aria-label="Copy output" onClick={() => { void navigator.clipboard?.writeText(blockActionsRef.current.output()); terminalRef.current?.focus(); }}><ClipboardCheck size={13} strokeWidth={1.8} /></button>
-            <button type="button" title="Copy as Markdown" aria-label="Copy as Markdown" onClick={() => { void navigator.clipboard?.writeText(blockActionsRef.current.markdown()); terminalRef.current?.focus(); }}><FileText size={13} strokeWidth={1.8} /></button>
-            <button type="button" title="Run again" aria-label="Run again" onClick={() => blockActionsRef.current.rerun()}><RotateCcw size={13} strokeWidth={1.8} /></button>
+            <button type="button" title={t("Copy command")} aria-label={t("Copy command")} onClick={() => { void navigator.clipboard?.writeText(blockActionsRef.current.command()); terminalRef.current?.focus(); }}><Copy size={13} strokeWidth={1.8} /></button>
+            <button type="button" title={t("Copy output")} aria-label={t("Copy output")} onClick={() => { void navigator.clipboard?.writeText(blockActionsRef.current.output()); terminalRef.current?.focus(); }}><ClipboardCheck size={13} strokeWidth={1.8} /></button>
+            <button type="button" title={t("Copy as Markdown")} aria-label={t("Copy as Markdown")} onClick={() => { void navigator.clipboard?.writeText(blockActionsRef.current.markdown()); terminalRef.current?.focus(); }}><FileText size={13} strokeWidth={1.8} /></button>
+            <button type="button" title={t("Run again")} aria-label={t("Run again")} onClick={() => blockActionsRef.current.rerun()}><RotateCcw size={13} strokeWidth={1.8} /></button>
           </div>
         </>
       )}
-      {connectionState === "starting" && <div className="terminal__progress" role="progressbar" aria-label={`Starting ${profile.name}`} />}
+      {connectionState === "starting" && <div className="terminal__progress" role="progressbar" aria-label={t("Starting {name}", { name: profile.name })} />}
       {connectionState === "closed" && reconnectIn !== null && (
         <div className="terminal__exit" role="status">
           <span className="terminal__exit-dot is-waiting" />
-          <span>Disconnected. Trying again in {reconnectIn} s</span>
-          <button type="button" onClick={() => restart(true)}>Reconnect now <kbd>Enter</kbd></button>
-          <button type="button" onClick={() => setReconnectIn(null)}>Cancel <kbd>Esc</kbd></button>
+          <span>{t("Disconnected. Trying again in {seconds} s", { seconds: reconnectIn })}</span>
+          <button type="button" onClick={() => restart(true)}>{t("Reconnect now")} <kbd>Enter</kbd></button>
+          <button type="button" onClick={() => setReconnectIn(null)}>{t("Cancel")} <kbd>Esc</kbd></button>
         </div>
       )}
       {connectionState === "closed" && reconnectIn === null && (
         <div className="terminal__exit" role="status">
           <span className={`terminal__exit-dot ${exitCode === 0 ? "is-ok" : ""}`} />
-          <span>{exitCode === null ? `${profile.name} could not start` : `${profile.name} exited with code ${exitCode}`}</span>
-          <button type="button" onClick={() => restart(true)}>Restart <kbd>Enter</kbd></button>
-          <button type="button" onClick={onClose}>Close <kbd>Esc</kbd></button>
+          <span>{exitCode === null ? t("{name} could not start", { name: profile.name }) : t("{name} exited with code {code}", { name: profile.name, code: exitCode })}</span>
+          <button type="button" onClick={() => restart(true)}>{t("Restart")} <kbd>Enter</kbd></button>
+          <button type="button" onClick={onClose}>{t("Close")} <kbd>Esc</kbd></button>
         </div>
       )}
       {pendingPaste && (
         <div className="dialog-layer" onMouseDown={(event) => event.stopPropagation()}>
           <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby={`paste-${paneId}`}>
-            <h2 id={`paste-${paneId}`}>{pasteLines > 1 ? `Paste ${pasteLines} lines?` : "Paste one line?"}</h2>
-            <p>{pasteLines > 1 ? "Each line may run as a separate command as soon as it reaches the shell. You can change the text first." : "It goes in without running: you press Enter."}</p>
+            <h2 id={`paste-${paneId}`}>{pasteLines > 1 ? t("Paste {count} lines?", { count: pasteLines }) : t("Paste one line?")}</h2>
+            <p>{pasteLines > 1 ? t("Each line may run as a separate command as soon as it reaches the shell. You can change the text first.") : t("It goes in without running: you press Enter.")}</p>
             <textarea
               className="dialog__preview dialog__edit"
-              aria-label="Text to paste"
+              aria-label={t("Text to paste")}
               spellCheck={false}
               rows={Math.min(8, Math.max(2, pasteLines))}
               value={pendingPaste.text}
@@ -1327,9 +1343,9 @@ export default function TerminalPane({
               }}
             />
             <div className="dialog__actions">
-              <button className="button" type="button" onClick={() => { setPendingPaste(null); terminalRef.current?.focus(); }}>Cancel</button>
-              <button className="button" type="button" disabled={pasteLines < 2} title="Drops line continuations (\ ` ^) and joins the lines with spaces" onClick={() => setPendingPaste((current) => current && { ...current, text: joinPastedLines(current.text) })}>Join into one line</button>
-              <button className="button button--primary" type="button" autoFocus onClick={commitPaste}>Paste</button>
+              <button className="button" type="button" onClick={() => { setPendingPaste(null); terminalRef.current?.focus(); }}>{t("Cancel")}</button>
+              <button className="button" type="button" disabled={pasteLines < 2} title={t("Drops line continuations (\\ ` ^) and joins the lines with spaces")} onClick={() => setPendingPaste((current) => current && { ...current, text: joinPastedLines(current.text) })}>{t("Join into one line")}</button>
+              <button className="button button--primary" type="button" autoFocus onClick={commitPaste}>{t("Paste")}</button>
             </div>
           </div>
         </div>

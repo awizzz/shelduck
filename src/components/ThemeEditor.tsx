@@ -1,5 +1,6 @@
 import { useRef, type Dispatch, type SetStateAction } from "react";
 import { ArrowLeft, Download, RotateCcw, Trash, TriangleAlert } from "lucide-react";
+import { t } from "../i18n";
 import type { TerminalTheme } from "../themes";
 import { contrastRatio, normalizeColor } from "../themeImport";
 import { ANSI_NAMES, COLOR_CONTRAST, TEXT_CONTRAST, colorOf, downloadScheme, isChromatic, lowContrast, withColor, type ThemeColor } from "../themeEdit";
@@ -30,7 +31,7 @@ function ColorField({ label, fullLabel = label, value, warning, compact = false,
             className="color-field__hex"
             defaultValue={value}
             spellCheck={false}
-            aria-label={`${fullLabel}, hex`}
+            aria-label={t("{color}, hex", { color: fullLabel })}
             onBlur={(event) => {
               const hex = normalizeColor(event.target.value);
               if (hex) onChange(hex);
@@ -42,6 +43,12 @@ function ColorField({ label, fullLabel = label, value, warning, compact = false,
       </span>
     </div>
   );
+}
+
+/** "Bright red": some languages put the color's name first, so it's capitalized after. */
+function bright(name: string): string {
+  const label = t("Bright {color}", { color: t(name).toLowerCase() });
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 /** A terminal session that uses every color, to judge the theme as a whole. */
@@ -79,58 +86,58 @@ export default function ThemeEditor({ themeId, preferences, onChange, onClose, o
 
   const weak = new Set(lowContrast(theme));
   const textContrast = contrastRatio(theme.foreground, theme.background);
-  const weakNames = theme.ansi.flatMap((_, index) => weak.has(index) ? [`${index > 7 ? "bright " : ""}${ANSI_NAMES[index % 8]!.toLowerCase()}`] : []);
+  const weakNames = theme.ansi.flatMap((_, index) => weak.has(index) ? [(index > 7 ? bright(ANSI_NAMES[index % 8]!) : t(ANSI_NAMES[index % 8]!)).toLowerCase()] : []);
   const warning = (color: ThemeColor) => {
     if (!weak.has(color)) return undefined;
     const ratio = contrastRatio(colorOf(theme, color), theme.background).toFixed(1);
     return color === "foreground"
-      ? `Hard to read: ${ratio}:1 on the background, text needs ${TEXT_CONTRAST}:1`
-      : `Hard to read: ${ratio}:1 on the background, colored text needs ${COLOR_CONTRAST}:1`;
+      ? t("Hard to read: {ratio}:1 on the background, text needs {needed}:1", { ratio, needed: TEXT_CONTRAST })
+      : t("Hard to read: {ratio}:1 on the background, colored text needs {needed}:1", { ratio, needed: COLOR_CONTRAST });
   };
 
   return (
     <div className="theme-editor">
       <div className="theme-editor__bar">
-        <button className="button" type="button" onClick={() => onClose(unchanged)}><ArrowLeft size={14} />Themes</button>
+        <button className="button" type="button" onClick={() => onClose(unchanged)}><ArrowLeft size={14} />{t("Themes")}</button>
         <input
           className="field theme-editor__name"
           value={theme.name}
           maxLength={60}
           spellCheck={false}
-          aria-label="Theme name"
+          aria-label={t("Theme name")}
           onChange={(event) => replace({ ...theme, name: event.target.value })}
           onBlur={(event) => { if (!event.target.value.trim()) replace({ ...theme, name: initial.name }); }}
         />
         <div className="button-row">
-          <button className="button" type="button" disabled={unchanged} onClick={() => replace(initial)} title="Go back to the colors you started with"><RotateCcw size={14} />Undo changes</button>
-          <button className="button" type="button" onClick={() => downloadScheme(theme)} title="A scheme for the schemes list of Windows Terminal's settings.json"><Download size={14} />Export for Windows Terminal</button>
-          <button className="button" type="button" onClick={() => onDelete(theme.id)}><Trash size={14} />Delete</button>
+          <button className="button" type="button" disabled={unchanged} onClick={() => replace(initial)} title={t("Go back to the colors you started with")}><RotateCcw size={14} />{t("Undo changes")}</button>
+          <button className="button" type="button" onClick={() => downloadScheme(theme)} title={t("A scheme for the schemes list of Windows Terminal's settings.json")}><Download size={14} />{t("Export for Windows Terminal")}</button>
+          <button className="button" type="button" onClick={() => onDelete(theme.id)}><Trash size={14} />{t("Delete")}</button>
         </div>
       </div>
 
       <ThemeSample theme={theme} />
       <p className={`theme-editor__contrast ${weak.size ? "is-weak" : ""}`}>
-        Text on background: {textContrast.toFixed(1)}:1
-        {textContrast < TEXT_CONTRAST ? `, below the ${TEXT_CONTRAST}:1 text needs.` : "."}
-        {weakNames.length > 0 && ` Hard to read on this background: ${weakNames.join(", ")}.`}
+        {t("Text on background: {ratio}:1", { ratio: textContrast.toFixed(1) })}
+        {textContrast < TEXT_CONTRAST ? t(", below the {needed}:1 text needs.", { needed: TEXT_CONTRAST }) : "."}
+        {weakNames.length > 0 && t(" Hard to read on this background: {colors}.", { colors: weakNames.join(", ") })}
       </p>
 
       <div className="theme-editor__group">
-        <ColorField label="Background" value={theme.background} onChange={(value) => setColor("background", value)} />
-        <ColorField label="Text" value={theme.foreground} warning={warning("foreground")} onChange={(value) => setColor("foreground", value)} />
-        <ColorField label="Accent and cursor" value={theme.accent} onChange={(value) => setColor("accent", value)} />
+        <ColorField label={t("Background")} value={theme.background} onChange={(value) => setColor("background", value)} />
+        <ColorField label={t("Text")} value={theme.foreground} warning={warning("foreground")} onChange={(value) => setColor("foreground", value)} />
+        <ColorField label={t("Accent and cursor")} value={theme.accent} onChange={(value) => setColor("accent", value)} />
       </div>
       {(["Normal", "Bright"] as const).map((row, half) => (
         <div key={row} className="theme-editor__ansi">
-          <span className="theme-editor__row-label">{row}</span>
+          <span className="theme-editor__row-label">{t(row)}</span>
           {ANSI_NAMES.map((name, offset) => {
             const index = half * 8 + offset;
             return (
               <ColorField
                 key={index}
                 compact
-                label={name}
-                fullLabel={row === "Bright" ? `Bright ${name.toLowerCase()}` : name}
+                label={t(name)}
+                fullLabel={row === "Bright" ? bright(name) : t(name)}
                 value={theme.ansi[index]!}
                 warning={isChromatic(index) ? warning(index) : undefined}
                 onChange={(value) => setColor(index, value)}

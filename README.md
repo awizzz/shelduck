@@ -4,7 +4,7 @@
 [![Security audit](https://github.com/awizzz/shelduck/actions/workflows/security.yml/badge.svg)](https://github.com/awizzz/shelduck/actions/workflows/security.yml)
 [![License: PolyForm Shield](https://img.shields.io/badge/license-PolyForm%20Shield-blue.svg)](LICENSE)
 
-A terminal for Windows and Linux, with Linux commands built in. Tabs, split panes, a command palette and a settings screen you can actually click through. It opens its own shell by default, and runs PowerShell, Command Prompt, Git Bash and WSL on Windows, bash, zsh and fish on Linux.
+A terminal for Windows, Linux and macOS, with Linux commands built in. Tabs, split panes, a command palette and a settings screen you can actually click through. It opens its own shell by default, and runs PowerShell, Command Prompt, Git Bash and WSL on Windows, bash, zsh and fish on Linux.
 
 Website and download: [shelduck.awizz.space](https://shelduck.awizz.space)
 
@@ -31,7 +31,7 @@ Download the latest installer from [Releases](https://github.com/awizzz/shelduck
 Releases are not code-signed yet, so Windows SmartScreen may warn you the first time. Check the file against `SHA256SUMS.txt` from the same release before you continue:
 
 ```powershell
-Get-FileHash '.\Shelduck_3.3.0_x64-setup.exe' -Algorithm SHA256
+Get-FileHash '.\Shelduck_3.4.0_x64-setup.exe' -Algorithm SHA256
 ```
 
 With winget, which comes with Windows 11 and current Windows 10. `--scope user` picks the per-user setup and `--scope machine` the MSI, and `winget upgrade Awizz.Shelduck` follows new releases:
@@ -58,9 +58,9 @@ From the same [Releases](https://github.com/awizzz/shelduck/releases/latest) pag
 - `arm64` and `aarch64` versions of the three for 64-bit Arm machines
 
 ```sh
-sudo apt install ./Shelduck_3.3.0_amd64.deb
-sudo dnf install ./Shelduck-3.3.0-1.x86_64.rpm
-chmod +x Shelduck_3.3.0_amd64.AppImage && ./Shelduck_3.3.0_amd64.AppImage
+sudo apt install ./Shelduck_3.4.0_amd64.deb
+sudo dnf install ./Shelduck-3.4.0-1.x86_64.rpm
+chmod +x Shelduck_3.4.0_amd64.AppImage && ./Shelduck_3.4.0_amd64.AppImage
 ```
 
 To get updates with the rest of the system, add Shelduck's repository instead. On Debian, Ubuntu and their relatives:
@@ -81,6 +81,16 @@ sudo dnf install shelduck
 `sha256sum -c SHA256SUMS.txt --ignore-missing` checks what you downloaded. You need a distribution from 2022 or later (glibc 2.35 and WebKitGTK 4.1): Ubuntu 22.04, Debian 12, Fedora 36 or newer. AppImages need FUSE 2, which Ubuntu 24.04 leaves out: `sudo apt install libfuse2t64`.
 
 Your login shell opens by default. Bash and zsh get shell integration (command blocks, notifications, new tabs in the same folder), `Ctrl+Z` suspends a program in the Shelduck shell as in bash, and the deb and rpm packages add the `shelduck` command. What stays on Windows: the default terminal, the Explorer menu, administrator windows and Mica.
+
+### macOS
+
+New in 3.4, for Macs with Apple silicon: `Shelduck_<version>_aarch64.dmg` from the same [Releases](https://github.com/awizzz/shelduck/releases/latest) page. Drag Shelduck to Applications. It isn't signed by Apple yet, so the first start is refused; allow it in **System Settings → Privacy & Security** (Open Anyway), or run once:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Shelduck.app
+```
+
+This build is checked by the CI on every change but hasn't been used much yet: tell us what goes wrong in an issue. What stays on Windows applies here too, and the quick terminal and the updater that installs by itself aren't there yet; the app says when a new version is out.
 
 ## The Shelduck shell
 
@@ -147,13 +157,14 @@ deploy production eu
 - **Your own profiles and SSH connections.** Settings → Profiles runs any program in a tab, with its own arguments, starting folder, color and icon, and you see how the arguments will be split before you save. Add SSH connection does the same for a server: user, port, key file and port forwards, with the ssh command shown as you type. A connection that drops reconnects on its own, and any profile can set its own environment variables. For a server you reach once, type `user@server` in the palette.
 - **A look per profile.** Give any profile its own theme, font and size. Its tabs wear them, and the whole window takes its colors while one is in front. Admin windows are red, so an elevated shell never passes for an ordinary one.
 - **Any shell as administrator.** The shield next to a shell in the new-tab menu opens it in an admin window, after the usual Windows confirmation. Every tab there is elevated and the title bar says so, while your other tabs stay as they are. Open as administrator on a tab does the same in its folder, File Explorer has an entry for it too, and Settings → Keyboard can give it a shortcut.
-- **Workspaces.** Save the open tabs under a name, with their splits and folders, and open them again in one click from the new-tab menu or the palette, or every time the app starts. Each pane can start a command too, like `npm run dev`.
+- **Workspaces.** Save the open tabs under a name, with their splits and folders, and open them again in one click from the new-tab menu or the palette, or every time the app starts. Each pane can start a command too, like `npm run dev`. Going into the folder a workspace was saved in offers to open it.
 - **Tabs, split panes and windows.** Drag tabs to reorder them, middle-click to close, and right-click for more. They can sit across the top or in a list down the side, and gather in groups with a name and a color that fold away with a click. Double-click a tab to rename it, give it a color, or pin it so it stays on the left and can't be closed by accident. Split any pane right or down, up to eight panes per tab, and drag the dividers or press `Alt+Shift+Arrow` to resize them; the palette swaps panes and evens them out. Panes can show their title and folder, and a pane that shows a log can be made read-only. A pane can move to a tab of its own, a tab dragged onto a pane splits it, and a tab dragged out of the window gets its own, or joins another window: the shells keep running.
-- **Images and progress.** Sixel and iTerm2 images show in the terminal (`imgcat photo.png` in the Shelduck shell), programs that report progress (winget, for one) fill a bar on their tab and on the taskbar button, and vim or tmux over SSH can copy to your clipboard, never read it.
+- **Images and progress.** Sixel, iTerm2 and kitty images show in the terminal (`imgcat photo.png` in the Shelduck shell, yazi, `kitten icat`), programs that report progress (winget, for one) fill a bar on their tab and on the taskbar button, and vim or tmux over SSH can copy to your clipboard, never read it.
 - **Command palette** (`Ctrl+Shift+P`). Every action, shell and theme in one searchable list, and `Ctrl+Shift+Space` jumps to any tab by a few letters of its name or folder. The commands you save in Settings run from there too, or from a shortcut of their own, with blanks like `{{host}}` filled in as they start.
 - **A quick terminal on a shortcut.** `` Win+` `` drops a terminal down from the top of the screen over any app, and puts it away again. It keeps its own tabs, and its height and shortcut are yours to pick. On Linux it works on X11, and on Wayland with desktops that offer global shortcuts to apps (KDE Plasma 6, GNOME 48 and later), which ask you to confirm the shortcut once.
 - **Eleven themes, and 850 more in a gallery**: Nord, Rosé Pine, Catppuccin, Solarized, Kanagawa, GitHub and the rest, searchable and sorted into dark and light. Click one and the terminal wears it at once. You can also import schemes from Windows Terminal or iTerm2, and **edit any theme**: change its 16 colors, background, text and accent with a live preview, get warned when a color is hard to read, and export the result for Windows Terminal. The window chrome follows the terminal colors, so a light theme gives you a light app, and Follow Windows switches between a dark and a light theme with Windows' app mode. You can also pick an accent color, adjust transparency, and choose a Mica, solid or image background. The image can be a photo or an animated GIF, dimmed, blurred and fitted to the window as you like.
-- **Settings without a config file, and on every PC.** Fonts, cursor, padding, scrollback, profiles, starting folder and shortcuts, all found from one search box, and every change applies immediately. Point Sync settings at a file in OneDrive, Dropbox or a Git repository, and your other PCs get the same themes, shortcuts and saved commands, with no account, or save a backup file and restore it when you need it.
+- **In English or French**, following Windows or your desktop, or picked in Settings.
+- **Settings without a config file, and on every PC.** Fonts, cursor, padding, scrollback, profiles, starting folder and shortcuts, all found from one search box, and every change applies immediately. Point Sync settings at a file in OneDrive, Dropbox or a Git repository, and your other PCs get the same themes, shortcuts and saved commands, with no account, or save a backup file and restore it when you need it. If you'd rather type, every setting is in a `settings.json` that Shelduck keeps in step with the window.
 - **For everyone.** Screen reader support for Narrator, NVDA and JAWS, which also hear when a long command ends or one fails, two high contrast themes that keep every color at 7:1, and terminals that follow Windows' contrast themes on their own.
 - **Safe paste.** Pasting several lines shows exactly what will run before it reaches the shell, lets you change it, or joins a command a web page broke over several lines back into one. A single pasted line never runs on its own.
 - **Shell integration, built in.** PowerShell, Git Bash and WSL (bash) mark their commands and report their folder without any setup, so notifications, command jumps and new tabs in the current folder work there as they do in the Shelduck shell. Your own profile and startup files still run.
@@ -162,7 +173,7 @@ deploy production eu
 - **Opens from Explorer and from any shell.** Right-click a folder and choose Open in Shelduck, or type `shelduck .` in cmd, PowerShell, Git Bash or WSL. Both open a tab in the window you already have. Open in Shelduck (Administrator) opens an admin window there instead.
 - **Your default terminal, if you want.** On Windows 11, Settings → Behavior makes Shelduck the default terminal: `cmd`, scripts and other console programs started from the Start menu or Explorer open in a tab. If you'd rather stay in Windows Terminal, the same page adds Shelduck to its profiles.
 - **Click a path to open it.** `Ctrl+Click` on `src/main.rs:42` in a compiler error or a `grep` result opens the file at that line, in VS Code, Cursor, the app Windows uses or a command you choose. Folders open in File Explorer.
-- **Windows habits.** `Ctrl+C` copies when text is selected and interrupts otherwise, `Ctrl+V` pastes, and dropping files inserts their quoted paths. Copy with colors, in the right-click menu, pastes into Word or a chat with the terminal's colors, and `Ctrl+Shift+M` selects with the keyboard alone.
+- **Windows habits.** `Ctrl+C` copies when text is selected and interrupts otherwise, `Ctrl+V` pastes, and dropping files inserts their quoted paths; on an SSH pane, Shelduck offers to copy them to the server with scp. Copy with colors, in the right-click menu, pastes into Word or a chat with the terminal's colors, and `Ctrl+Shift+M` selects with the keyboard alone.
 - **Type in every pane at once.** `Ctrl+Shift+B` sends what you type to all the panes of a tab, and Type in every tab, in the palette, to every tab of the window, to run the same command on several servers or shells. A colored outline shows when it's on.
 - **Every command is a block.** Point at a finished command to see how long it took, copy it, copy its output or both as Markdown, or run it again.
 - **Find in every tab** (`Ctrl+Shift+Alt+F`), save a pane's output to a text file or a web page with its colors from its right-click menu, or log everything it prints to a file until you stop.
@@ -209,7 +220,7 @@ All of these except going to a tab by number, moving between panes and opening l
 
 ## What's next
 
-Next up: a French interface, then more languages. After that, the ideas the roadmap is still exploring: a macOS build, the kitty image protocol, dropping files on SSH panes. See the [roadmap](docs/roadmap.md), and open an issue for anything you'd like to see.
+Next up: more languages, more of kitty's image protocol, and the quick terminal and self-installing updates on macOS. See the [roadmap](docs/roadmap.md), and open an issue for anything you'd like to see.
 
 ## Build from source
 

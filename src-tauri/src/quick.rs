@@ -186,10 +186,14 @@ pub fn toggle(app: &AppHandle) {
             if let Some(dir) = crate::portable::webview_dir() {
                 builder = builder.data_directory(dir);
             }
+            // A see-through window takes one of Apple's private APIs on macOS: there it's opaque.
+            #[cfg(not(target_os = "macos"))]
+            {
+                builder = builder.transparent(true);
+            }
             let built = builder
                 .title("Shelduck")
                 .decorations(false)
-                .transparent(true)
                 .shadow(false)
                 .always_on_top(true)
                 .skip_taskbar(true)

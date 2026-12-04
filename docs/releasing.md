@@ -1,6 +1,6 @@
 # Releasing
 
-Releases are built by `.github/workflows/release.yml`: one job checks the version, Windows and Linux (x64 and arm64) build at the same time, and a last job adds up the checksums and publishes everything. Pushing to `main` never publishes anything. Only a `v*` tag, or a manual run of the workflow, does.
+Releases are built by `.github/workflows/release.yml`: one job checks the version, Windows, Linux (x64 and arm64) and macOS build at the same time, and a last job adds up the checksums and publishes everything. Pushing to `main` never publishes anything. Only a `v*` tag, or a manual run of the workflow, does.
 
 ## 1. Bump the version
 
@@ -39,6 +39,7 @@ Shelduck_<version>_amd64.AppImage         any distribution, updates itself
 Shelduck_<version>_arm64.deb              the same for 64-bit Arm
 Shelduck-<version>-1.aarch64.rpm
 Shelduck_<version>_aarch64.AppImage
+Shelduck_<version>_aarch64.dmg            macOS on Apple silicon, not signed by Apple
 SHA256SUMS.txt
 ```
 
@@ -47,7 +48,7 @@ SHA256SUMS.txt
 When the repository is public, each file also gets a GitHub build-provenance attestation:
 
 ```powershell
-gh attestation verify '.\Shelduck_3.3.0_x64-setup.exe' --repo awizzz/shelduck
+gh attestation verify '.\Shelduck_3.4.0_x64-setup.exe' --repo awizzz/shelduck
 ```
 
 Releases are not Authenticode-signed yet. Never commit certificates, signing tokens or private keys.

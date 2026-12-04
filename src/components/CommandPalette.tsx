@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CornerDownLeft, Search } from "lucide-react";
 import Keys from "./Keys";
+import { t } from "../i18n";
 
 export interface PaletteCommand {
   id: string;
@@ -64,7 +65,7 @@ function Highlight({ text, positions }: { text: string; positions: number[] }) {
   return <>{[...text].map((char, index) => marked.has(index) ? <mark key={index}>{char}</mark> : <Fragment key={index}>{char}</Fragment>)}</>;
 }
 
-export default function CommandPalette({ open, commands, onClose, placeholder = "Type a command", empty = "No matching command", fromQuery, limit, code = false }: CommandPaletteProps) {
+export default function CommandPalette({ open, commands, onClose, placeholder = t("Type a command"), empty = t("No matching command"), fromQuery, limit, code = false }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -106,7 +107,7 @@ export default function CommandPalette({ open, commands, onClose, placeholder = 
 
   return (
     <div className="overlay overlay--palette" role="presentation" onMouseDown={onClose}>
-      <section className={`palette ${code ? "palette--code" : ""}`} role="dialog" aria-modal="true" aria-label="Command palette" onMouseDown={(event) => event.stopPropagation()}>
+      <section className={`palette ${code ? "palette--code" : ""}`} role="dialog" aria-modal="true" aria-label={t("Command palette")} onMouseDown={(event) => event.stopPropagation()}>
         <div className="palette__search">
           <Search size={16} strokeWidth={1.8} aria-hidden="true" />
           <input
@@ -154,10 +155,10 @@ export default function CommandPalette({ open, commands, onClose, placeholder = 
           {results.length === 0 && <div className="palette__empty">{empty}</div>}
         </div>
         <footer className="palette__footer">
-          <span><kbd>↑</kbd><kbd>↓</kbd> to navigate</span>
-          <span><kbd><CornerDownLeft size={10} /></kbd> to run</span>
-          {alternate && <span><kbd>Shift</kbd><kbd><CornerDownLeft size={10} /></kbd> to {alternate.label}</span>}
-          <span><kbd>Esc</kbd> to close</span>
+          <span><kbd>↑</kbd><kbd>↓</kbd> {t("to navigate")}</span>
+          <span><kbd><CornerDownLeft size={10} /></kbd> {t("to run")}</span>
+          {alternate && <span><kbd>Shift</kbd><kbd><CornerDownLeft size={10} /></kbd> {t("to {action}", { action: alternate.label })}</span>}
+          <span><kbd>Esc</kbd> {t("to close")}</span>
         </footer>
       </section>
     </div>

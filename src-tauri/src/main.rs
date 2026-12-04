@@ -19,6 +19,7 @@ mod ssh;
 mod sync;
 mod tray;
 mod updater;
+mod upload;
 mod windows;
 mod wsl;
 
@@ -200,6 +201,9 @@ fn main() {
             sync::read_sync_file,
             sync::write_sync_file,
             sync::sync_file_modified,
+            sync::settings_file_path,
+            upload::upload_files,
+            profiles::home_folder,
             pty::attach_session,
             windows::move_tab,
             windows::window_under_cursor,

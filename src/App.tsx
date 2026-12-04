@@ -1,3 +1,5 @@
+import { openPath } from "./fileLinks";
+import { language, plural, setLanguage, t } from "./i18n";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -9,6 +11,8 @@ import RecordingPlayer from "./components/RecordingPlayer";
 import { parseCast } from "./recording";
 import { clearHistory, historyGroup, loadHistory, rememberCommand, withShellHistory, type HistoryEntry } from "./history";
 import { arrangeTabs, joinGroup, leaveGroup, newGroup, ungroup, updateGroup } from "./tabGroups";
+import { differs, readSettingsFile, settingsFileText } from "./settingsFile";
+import { workspaceFor } from "./workspaceFinder";
 import { finishedMessage, notify, spokenMessage } from "./notify";
 import UpdateBanner from "./components/UpdateBanner";
 import { automaticCheckDue, checkForUpdate, dismiss as dismissUpdate, isDismissed, markChecked, type UpdateInfo } from "./updates";
@@ -36,7 +40,7 @@ import { matchesShortcut } from "./keys";
 import { getPane } from "./paneRegistry";
 import { SILENCE_SECONDS, TabWatcher } from "./tabWatch";
 import { forgetScreens, pruneScreens, restoredLine, saveScreens, screenKey, withScreens } from "./screens";
-import { fileManagerName, isWindows } from "./platform";
+import { fileManagerName, isWindows, platform } from "./platform";
 import ResizeEdges from "./components/ResizeEdges";
 import BackgroundImage from "./components/BackgroundImage";
 import type { PaletteCommand } from "./components/CommandPalette";
@@ -113,7 +117,7 @@ type OpenMenu =
   | { kind: "terminal"; x: number; y: number };
 
 /** A question before an action; `input` asks for a value (a name) first. */
-type Confirmation = { title: string; body: string; action: string; inputs?: { label: string; value: string; maxLength?: number }[]; run: (values: string[]) => void };
+type Confirmation = { title: string; body: string; action: string; inputs?: { label: string; value: string; maxLength?: number }[]; run: (values: string[]) => void; alternative?: { action: string; run: () => void } };
 
 function makePane(profile: TerminalProfile, cwd?: string): TerminalPaneModel {
   return { id: crypto.randomUUID(), profile, cwd };
@@ -211,6 +215,8 @@ export default function App() {
   });
   const preferencesRef = useRef(preferences);
   preferencesRef.current = preferences;
+  // Before anything renders, so every text below speaks the language picked.
+  setLanguage(preferences.language);
   const [tabs, setTabs] = useState<TerminalTab[]>([]);
   const [activeTabId, setActiveTabId] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -320,7 +326,7 @@ export default function App() {
       const front = all.find((tab) => tab.id === activeId) ?? all[0];
       const shell = front?.panes.find((pane) => pane.id === front.activePaneId) ?? front?.panes[0];
       if (shell) {
-        splash.advance("session", `Starting ${shell.profile.name}`);
+        splash.advance("session", t("Starting {name}", { name: shell.profile.name }));
         // A shell that prints nothing yet (an ssh login, say) still gets its window.
         window.setTimeout(splash.finish, 3000);
       } else {
@@ -364,10 +370,11 @@ export default function App() {
     root.dataset.density = preferences.tabDensity;
     root.dataset.background = drawn.backgroundMode === "mica" && (micaFailed || !isWindows) ? "solid" : drawn.backgroundMode;
     root.dataset.host = nativeHost ? "native" : "browser";
+    root.dataset.platform = platform;
     root.style.setProperty("--on-accent", readableOn(activeLook.accent));
     root.style.setProperty("--term-surface", surface >= 1 ? theme.background : `color-mix(in srgb, ${theme.background} ${Math.round(surface * 100)}%, transparent)`);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.background);
-    splash.rememberLook({ background: theme.background, foreground: theme.foreground, accent: activeLook.accent, scheme: theme.scheme, animation: preferences.animationLevel });
+    splash.rememberLook({ background: theme.background, foreground: theme.foreground, accent: activeLook.accent, scheme: theme.scheme, animation: preferences.animationLevel, language: language(), starting: t("Starting"), startingApp: t("Starting Shelduck") });
   }, [activeLook.accent, drawn.backgroundMode, micaFailed, nativeHost, preferences, surface, theme]);
 
   // The taskbar button shows the progress of the tab in front, or of one in the background.
@@ -536,7 +543,7 @@ export default function App() {
     if (now - (lastHighlightRef.current.get(key) ?? 0) < 30_000) return;
     lastHighlightRef.current.set(key, now);
     const tab = tabsRef.current.find((candidate) => candidate.id === tabId);
-    notify(`${highlight.text.trim()} in ${tab ? tabTitle(tab) : "Shelduck"}`, line.slice(0, 200));
+    notify(t("{text} in {tab}", { text: highlight.text.trim(), tab: tab ? tabTitle(tab) : "Shelduck" }), line.slice(0, 200));
     if (tabId !== activeTabIdRef.current) setActivity((current) => current.has(tabId) ? current : new Set([...current, tabId]));
   }, [tabUnseen]);
 
@@ -560,7 +567,7 @@ export default function App() {
       const count = tabsRef.current.filter((tab) => !closingRef.current.has(tab.id)).length;
       if (!closingWindowRef.current && preferencesRef.current.confirmCloseMultipleTabs && count > 1) {
         event.preventDefault();
-        setConfirmation({ title: `Close ${count} tabs?`, body: "Every shell running in this window will be stopped.", action: "Close all", run: closeWindow });
+        setConfirmation({ title: t("Close {count} tabs?", { count }), body: t("Every shell running in this window will be stopped."), action: t("Close all"), run: closeWindow });
         return;
       }
       // A window closed while others stay open takes its tabs with it, as in Windows
@@ -581,12 +588,36 @@ export default function App() {
     let unlisten: (() => void) | undefined;
     let disposed = false;
     void getCurrentWindow().onDragDropEvent((event) => {
-      if (event.payload.type === "drop" && event.payload.paths.length) {
-        window.dispatchEvent(new CustomEvent("shelduck:insert-paths", { detail: event.payload.paths }));
-      }
+      if (event.payload.type === "drop" && event.payload.paths.length) dropFilesRef.current(event.payload.paths);
     }).then((dispose) => { if (disposed) dispose(); else unlisten = dispose; });
     return () => { disposed = true; unlisten?.(); };
   }, [nativeHost]);
+
+  /** Files dropped on the window: their paths typed in the pane in front, or, on an SSH pane, copied to the server if asked. */
+  const dropFilesRef = useRef<(paths: string[]) => void>(() => undefined);
+  dropFilesRef.current = (paths) => {
+    const insert = () => window.dispatchEvent(new CustomEvent("shelduck:insert-paths", { detail: paths }));
+    const tab = tabsRef.current.find((candidate) => candidate.id === activeTabIdRef.current);
+    const pane = tab?.panes.find((candidate) => candidate.id === tab.activePaneId);
+    if (!pane || pane.profile.kind !== "ssh" || pane.readOnly || pane.playback) return insert();
+    const server = pane.profile.name;
+    const folder = getPane(pane.id)?.remoteFolder();
+    setConfirmation({
+      title: plural(paths.length, "Copy {count} file to {server}?", "Copy {count} files to {server}?", { server }),
+      body: folder
+        ? t("They go to {folder}, the folder the shell is in, with scp and the connection's key.", { folder })
+        : t("They go to your home folder on the server, with scp and the connection's key."),
+      action: t("Copy to the server"),
+      // Once the dialog is gone, so the pane has the focus again and takes the text.
+      alternative: { action: t("Type their paths"), run: () => window.setTimeout(insert, 50) },
+      run: () => {
+        setNotice(t("Copying to {server}…", { server }));
+        invoke("upload_files", { profileId: pane.profile.id, files: paths, folder: folder ?? null })
+          .then(() => setNotice(plural(paths.length, "Copied {count} file to {server}", "Copied {count} files to {server}", { server })))
+          .catch((error: unknown) => setNotice(t(String(error))));
+      },
+    });
+  };
 
   const resolveProfile = useCallback((profileId?: string) => pickProfile(profiles, profileId ?? preferences.defaultProfileId), [preferences.defaultProfileId, profiles]);
 
@@ -610,7 +641,7 @@ export default function App() {
     const target = sshTarget(query);
     if (!target) return [];
     return [{
-      id: "ssh-to", group: "SSH", label: `Connect to ${target}`, detail: "New tab", icon: <Globe size={15} />,
+      id: "ssh-to", group: "SSH", label: t("Connect to {name}", { name: target }), detail: t("New tab"), icon: <Globe size={15} />,
       run: () => {
         const next = makeTab(sshTargetProfile(target));
         setTabs((current) => [...current, next]);
@@ -630,22 +661,50 @@ export default function App() {
     const live = tabsRef.current.filter((tab) => !closingRef.current.has(tab.id));
     if (live.length === 0) return;
     setConfirmation({
-      title: "Save these tabs as a workspace",
-      body: `${live.length} tab${live.length === 1 ? "" : "s"}, with their splits and folders. Open them again from the new-tab menu or the command palette; a workspace with the same name is replaced.`,
-      action: "Save",
-      inputs: [{ label: "Name", value: suggestName(live, workspaces) }],
+      title: t("Save these tabs as a workspace"),
+      body: plural(
+        live.length,
+        "{count} tab, with their splits and folders. Open them again from the new-tab menu or the command palette; a workspace with the same name is replaced.",
+        "{count} tabs, with their splits and folders. Open them again from the new-tab menu or the command palette; a workspace with the same name is replaced.",
+      ),
+      action: t("Save"),
+      inputs: [{ label: t("Name"), value: suggestName(live, workspaces) }],
       run: ([name = ""]) => {
         changeWorkspaces(withWorkspace(workspaces, name, tabsRef.current.filter((tab) => !closingRef.current.has(tab.id)), activeTabIdRef.current));
-        setNotice(`Saved “${name.trim()}”`);
+        setNotice(t("Saved “{name}”", { name: name.trim() }));
       },
     });
   }, [changeWorkspaces, workspaces]);
 
   /** Opens a workspace's tabs next to the ones already open. */
+  // Workspaces that find you: a shell going into a workspace's folder offers to open it,
+  // once a run. Panes coming back in their folder don't count: they didn't go anywhere.
+  const workspacesRef = useRef(workspaces);
+  workspacesRef.current = workspaces;
+  const homeRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (nativeHost) void invoke<string | null>("home_folder").then((home) => { homeRef.current = home ?? undefined; }).catch(() => undefined);
+  }, [nativeHost]);
+  const offeredRef = useRef(new Set<string>());
+  const [workspaceOffer, setWorkspaceOffer] = useState<Workspace | null>(null);
+  const offerWorkspace = useCallback((cwd: string, previous: string | undefined) => {
+    const found = workspaceFor(cwd, workspacesRef.current, homeRef.current);
+    if (!found || offeredRef.current.has(found.id)) return;
+    if (previous && workspaceFor(previous, workspacesRef.current, homeRef.current)?.id === found.id) return;
+    offeredRef.current.add(found.id);
+    setWorkspaceOffer(found);
+  }, []);
+  useEffect(() => {
+    if (!workspaceOffer) return;
+    const timer = window.setTimeout(() => setWorkspaceOffer(null), 15_000);
+    return () => window.clearTimeout(timer);
+  }, [workspaceOffer]);
+
   const openSavedWorkspace = useCallback((workspace: Workspace) => {
+    offeredRef.current.add(workspace.id);
     const opened = openWorkspace(workspace, profiles);
     if (!opened) {
-      setNotice(`“${workspace.name}” couldn't be opened`);
+      setNotice(t("“{name}” couldn't be opened", { name: workspace.name }));
       return;
     }
     setTabs((current) => [...current, ...opened.tabs]);
@@ -661,7 +720,7 @@ export default function App() {
     const profile = resolveProfile(profileId);
     if (!profile) return;
     if (!nativeHost) {
-      setNotice("Administrator windows open in the desktop app");
+      setNotice(t("Administrator windows open in the desktop app"));
       return;
     }
     openAsAdministrator(profile.id, folder ?? currentFolder(), preferencesRef.current)
@@ -703,7 +762,7 @@ export default function App() {
   const toggleBroadcastAll = useCallback(() => {
     const on = !broadcastAllRef.current;
     setBroadcastAll(on);
-    setNotice(on ? "Typing goes to every tab of this window" : "Typing goes to one tab again");
+    setNotice(on ? t("Typing goes to every tab of this window") : t("Typing goes to one tab again"));
   }, []);
 
   const toggleBroadcast = useCallback((tabId?: string) => {
@@ -713,15 +772,17 @@ export default function App() {
     const broadcast = !tab.broadcast;
     setTabs((current) => current.map((candidate) => candidate.id === id ? { ...candidate, broadcast } : candidate));
     setNotice(broadcast
-      ? tab.panes.length > 1 ? `Typing goes to all ${tab.panes.length} panes` : "Typing will go to every pane you open in this tab"
-      : "Typing goes to one pane again");
+      ? tab.panes.length > 1 ? t("Typing goes to all {count} panes", { count: tab.panes.length }) : t("Typing will go to every pane you open in this tab")
+      : t("Typing goes to one pane again"));
   }, []);
 
   const [watcher] = useState(() => new TabWatcher((tabId, watch) => {
     const tab = tabsRef.current.find((candidate) => candidate.id === tabId);
     if (!tab) return;
     setTabs((current) => current.map((candidate) => candidate.id === tabId ? { ...candidate, watch: undefined } : candidate));
-    const message = watch === "output" ? `${tabTitle(tab)} printed something` : `${tabTitle(tab)} has been quiet for ${SILENCE_SECONDS} s`;
+    const message = watch === "output"
+      ? t("{tab} printed something", { tab: tabTitle(tab) })
+      : t("{tab} has been quiet for {seconds} s", { tab: tabTitle(tab), seconds: SILENCE_SECONDS });
     if (tabUnseen(tabId)) notify(message, "Shelduck");
     else setNotice(message);
   }, (tabId) => !tabUnseen(tabId)));
@@ -731,9 +792,9 @@ export default function App() {
     if (watch) watcher.start(tabId, watch);
     else watcher.stop(tabId);
     setTabs((current) => current.map((candidate) => candidate.id === tabId ? { ...candidate, watch } : candidate));
-    setNotice(watch === "output" ? "You'll be told when this tab prints something"
-      : watch === "silence" ? `You'll be told once this tab has been quiet for ${SILENCE_SECONDS} s`
-      : "Not watching this tab any more");
+    setNotice(watch === "output" ? t("You'll be told when this tab prints something")
+      : watch === "silence" ? t("You'll be told once this tab has been quiet for {seconds} s", { seconds: SILENCE_SECONDS })
+      : t("Not watching this tab any more"));
   }, [watcher]);
 
   /** Opens a tab for each console Windows handed over since the last look. */
@@ -770,7 +831,7 @@ export default function App() {
         invoke<HandoffInfo[]>("take_handoffs").catch(() => []),
       ]).then(([folder, forHandoff, handoffs]) => ({ folder: folder ?? undefined, forHandoff, handoffs }))
       : Promise.resolve({ forHandoff: false, handoffs: [] });
-    splash.advance("shells", "Finding your shells");
+    splash.advance("shells", t("Finding your shells"));
     void Promise.all([detectProfiles(), launch])
       .then(async ([detected, started]) => {
         const own = await windowTabs(detected);
@@ -831,7 +892,7 @@ export default function App() {
       await invoke("move_tab", { transfer, newWindow });
     } catch (error) {
       tab.panes.forEach((pane) => getPane(pane.id)?.undoDetach());
-      setNotice(`The tab couldn't be moved: ${String(error)}`);
+      setNotice(t("The tab couldn't be moved: {error}", { error: String(error) }));
       return;
     }
     removeTabsRef.current([tabId], false);
@@ -915,7 +976,7 @@ export default function App() {
       }
       const document = readSyncDocument(file.contents);
       if (!document) {
-        setSyncProblem("This file isn't a Shelduck settings file.");
+        setSyncProblem(t("This file isn't a Shelduck settings file."));
         return;
       }
       setSyncProblem(null);
@@ -947,6 +1008,62 @@ export default function App() {
     const timer = window.setTimeout(() => void writeSettings(path, preferences), 1500);
     return () => window.clearTimeout(timer);
   }, [preferences, syncsSettings, writeSettings]);
+  // The settings as a JSON file (settingsFile.ts), kept in step with this window both ways.
+  // While the file has a mistake, it's left alone and the settings in use stay.
+  const settingsFileRef = useRef<{ path: string; modified: number; text: string; broken: boolean } | null>(null);
+  const [settingsFile, setSettingsFile] = useState<{ path: string; problem: string | null } | null>(null);
+  const readSettingsFileNow = useCallback(async () => {
+    const known = settingsFileRef.current;
+    if (!known) return;
+    const file = await invoke<{ contents: string; modified: number } | null>("read_sync_file", { path: known.path }).catch(() => null);
+    if (!file) {
+      const text = settingsFileText(preferencesRef.current);
+      const modified = await invoke<number>("write_sync_file", { path: known.path, contents: text }).catch(() => 0);
+      settingsFileRef.current = { ...known, modified, text, broken: false };
+      return;
+    }
+    const read = readSettingsFile(file.contents, preferencesRef.current);
+    settingsFileRef.current = { ...known, modified: file.modified, text: file.contents, broken: "error" in read };
+    setSettingsFile({ path: known.path, problem: "error" in read ? read.error : null });
+    if ("preferences" in read && differs(read.preferences, preferencesRef.current)) setPreferences(read.preferences);
+  }, []);
+  useEffect(() => {
+    if (!syncsSettings) return;
+    let stopped = false;
+    let timer = 0;
+    void invoke<string | null>("settings_file_path").then((path) => {
+      if (!path || stopped) return;
+      settingsFileRef.current = { path, modified: 0, text: "", broken: false };
+      setSettingsFile({ path, problem: null });
+      void readSettingsFileNow();
+      timer = window.setInterval(() => {
+        void invoke<number | null>("sync_file_modified", { path }).then((modified) => {
+          if (modified && modified !== settingsFileRef.current?.modified) void readSettingsFileNow();
+        }).catch(() => undefined);
+      }, 2_000);
+    }).catch(() => undefined);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [readSettingsFileNow, syncsSettings]);
+  useEffect(() => {
+    const known = settingsFileRef.current;
+    if (!known || known.broken || !known.modified) return;
+    const text = settingsFileText(preferences);
+    if (text === known.text) return;
+    const timer = window.setTimeout(() => {
+      void invoke<number>("write_sync_file", { path: known.path, contents: text }).then((modified) => {
+        settingsFileRef.current = { ...known, modified, text };
+      }).catch(() => undefined);
+    }, 1_000);
+    return () => window.clearTimeout(timer);
+  }, [preferences]);
+  const openSettingsFile = useCallback(() => {
+    const path = settingsFileRef.current?.path;
+    if (path) openPath(path, undefined, undefined, preferencesRef.current).catch((error: unknown) => setNotice(String(error)));
+  }, []);
+
   const chooseSyncFile = useCallback(async () => {
     const path = await invoke<string | null>("choose_sync_file").catch(() => null);
     if (!path) return;
@@ -1050,7 +1167,7 @@ export default function App() {
   const reopenClosedTab = useCallback(() => {
     const closed = closedTabsRef.current.pop();
     const tab = closed && restoreSnapshot(closed.snapshot, profilesRef.current)?.tabs[0];
-    if (!closed || !tab) return setNotice("No closed tab to open again");
+    if (!closed || !tab) return setNotice(t("No closed tab to open again"));
     paneIds(tab.layout).forEach((id, index) => {
       const pane = tab.panes.find((candidate) => candidate.id === id);
       const screen = closed.screens[index];
@@ -1062,7 +1179,7 @@ export default function App() {
 
   const closeTab = useCallback((id: string) => {
     if (tabsRef.current.find((tab) => tab.id === id)?.pinned) {
-      setNotice("Unpin this tab to close it");
+      setNotice(t("Unpin this tab to close it"));
       return;
     }
     removeTabs([id]);
@@ -1071,7 +1188,7 @@ export default function App() {
   const togglePin = useCallback((id: string) => {
     const pinned = !tabsRef.current.find((tab) => tab.id === id)?.pinned;
     setTabs((current) => pinnedFirst(current.map((tab) => tab.id === id ? { ...tab, pinned: pinned || undefined } : tab)));
-    setNotice(pinned ? "Pinned: this tab stays open until you unpin it" : "Unpinned");
+    setNotice(pinned ? t("Pinned: this tab stays open until you unpin it") : t("Unpinned"));
   }, []);
 
   const moveTab = useCallback((fromId: string, toId: string) => {
@@ -1098,10 +1215,10 @@ export default function App() {
 
   const groupTab = useCallback((tabId: string) => {
     setConfirmation({
-      title: "New tab group",
-      body: "Its tabs sit together in the list under this name, and fold away when you click it.",
-      action: "Create",
-      inputs: [{ label: "Name", value: "", maxLength: 40 }],
+      title: t("New tab group"),
+      body: t("Its tabs sit together in the list under this name, and fold away when you click it."),
+      action: t("Create"),
+      inputs: [{ label: t("Name"), value: "", maxLength: 40 }],
       run: ([name = ""]) => setTabs((current) => joinGroup(current, tabId, newGroup(name, current))),
     });
   }, []);
@@ -1109,10 +1226,10 @@ export default function App() {
     const group = tabsRef.current.find((tab) => tab.group?.id === groupId)?.group;
     if (!group) return;
     setConfirmation({
-      title: "Rename group",
-      body: "Shown above its tabs in the list.",
-      action: "Rename",
-      inputs: [{ label: "Name", value: group.name, maxLength: 40 }],
+      title: t("Rename group"),
+      body: t("Shown above its tabs in the list."),
+      action: t("Rename"),
+      inputs: [{ label: t("Name"), value: group.name, maxLength: 40 }],
       run: ([name = ""]) => setTabs((current) => updateGroup(current, groupId, { name })),
     });
   }, []);
@@ -1154,8 +1271,8 @@ export default function App() {
     const last = lastBlankValues(saved.id);
     setConfirmation({
       title: savedCommandLabel(saved),
-      body: "Fill in the blanks, and it runs in the pane in front.",
-      action: "Run",
+      body: t("Fill in the blanks, and it runs in the pane in front."),
+      action: t("Run"),
       inputs: blanks.map((name) => ({ label: name, value: last[name] ?? "", maxLength: 500 })),
       run: (values) => {
         const filled = Object.fromEntries(blanks.map((name, index) => [name, values[index]!]));
@@ -1186,6 +1303,8 @@ export default function App() {
 
   const [recentFolders, setRecentFolders] = useState(loadRecentFolders);
   const setPaneFolder = useCallback((tabId: string, paneId: string, cwd: string) => {
+    const previous = tabsRef.current.find((tab) => tab.id === tabId)?.panes.find((pane) => pane.id === paneId)?.cwd;
+    if (previous !== cwd) offerWorkspace(cwd, previous);
     setTabs((current) => current.map((tab) => tab.id !== tabId || !tab.panes.some((pane) => pane.id === paneId && pane.cwd !== cwd)
       ? tab
       : { ...tab, panes: tab.panes.map((pane) => pane.id === paneId ? { ...pane, cwd } : pane) }));
@@ -1194,7 +1313,7 @@ export default function App() {
       if (next[0] !== current[0] || next.length !== current.length) saveRecentFolders(next);
       return next;
     });
-  }, []);
+  }, [offerWorkspace]);
 
   /** Saves what the pane in front shows, or its last command's output, to a file. */
   /** Saves the pane in front to a file: all it shows, its last command's output, or all of it as a web page with its colors. */
@@ -1202,18 +1321,18 @@ export default function App() {
     const tab = tabsRef.current.find((candidate) => candidate.id === activeTabIdRef.current);
     const pane = getPane(tab?.activePaneId);
     if (!pane || (what === "last" && pane.lastOutput() === undefined)) {
-      setNotice(what === "last" ? "No command output to save yet" : "Nothing to save");
+      setNotice(what === "last" ? t("No command output to save yet") : t("Nothing to save"));
       return;
     }
     if (!nativeHost) {
-      setNotice("Output saves from the desktop app");
+      setNotice(t("Output saves from the desktop app"));
       return;
     }
     const stamp = new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "h");
     const name = `${tab ? tabTitle(tab) : "Shelduck"} ${stamp}`;
     const contents = what === "last" ? pane.lastOutput()! : what === "html" ? pane.html(name) : pane.text();
     void invoke<string | null>("save_text_file", { name, contents, html: what === "html" })
-      .then((path) => { if (path) setNotice(`Saved to ${folderParts(path).name}`); })
+      .then((path) => { if (path) setNotice(t("Saved to {name}", { name: folderParts(path).name })); })
       .catch((error: unknown) => setNotice(String(error)));
   }, [nativeHost]);
 
@@ -1241,15 +1360,15 @@ export default function App() {
       ...candidate,
       panes: candidate.panes.map((other) => other.id === pane.id ? { ...other, readOnly: readOnly || undefined } : other),
     }));
-    setNotice(readOnly ? "Read-only: what you type won't reach this shell" : "This pane takes your keys again");
+    setNotice(readOnly ? t("Read-only: what you type won't reach this shell") : t("This pane takes your keys again"));
   }, []);
 
   /** The folder the shell in front is in, in File Explorer. */
   const openPaneFolder = useCallback(() => {
     const tab = tabsRef.current.find((candidate) => candidate.id === activeTabIdRef.current);
     const folder = tab?.panes.find((pane) => pane.id === tab.activePaneId)?.cwd;
-    if (!folder) return setNotice("This shell hasn't said which folder it's in");
-    if (!nativeHost) return setNotice("Folders open from the desktop app");
+    if (!folder) return setNotice(t("This shell hasn't said which folder it's in"));
+    if (!nativeHost) return setNotice(t("Folders open from the desktop app"));
     void invoke("open_path", { path: folder, line: null, column: null, opener: "default", command: "" }).catch((error: unknown) => setNotice(String(error)));
   }, [nativeHost]);
 
@@ -1262,7 +1381,7 @@ export default function App() {
       else next.delete(paneId);
       return next;
     });
-    setNotice(path ? `Logging to ${folderParts(path).name}` : "Stopped logging");
+    setNotice(path ? t("Logging to {name}", { name: folderParts(path).name }) : t("Stopped logging"));
   }, []);
 
   /** Starts logging the pane in front to a file the user picks, or stops. */
@@ -1272,7 +1391,7 @@ export default function App() {
     if (!pane) return;
     if (pane.logging()) return pane.stopLog();
     if (!nativeHost) {
-      setNotice("Logs are written from the desktop app");
+      setNotice(t("Logs are written from the desktop app"));
       return;
     }
     const stamp = new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "h");
@@ -1288,7 +1407,7 @@ export default function App() {
       else next.delete(paneId);
       return next;
     });
-    setNotice(path ? `Recording to ${folderParts(path).name}` : "Stopped recording");
+    setNotice(path ? t("Recording to {name}", { name: folderParts(path).name }) : t("Stopped recording"));
   }, []);
 
   /** Starts recording the pane in front to an asciinema file the user picks, or stops. */
@@ -1298,7 +1417,7 @@ export default function App() {
     if (!pane) return;
     if (pane.recording()) return pane.stopRecording();
     if (!nativeHost) {
-      setNotice("Recordings are written from the desktop app");
+      setNotice(t("Recordings are written from the desktop app"));
       return;
     }
     const stamp = new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "h");
@@ -1309,7 +1428,7 @@ export default function App() {
   /** Opens a recording in a tab of its own, which plays it. */
   const playRecording = useCallback(async (file: File) => {
     if (file.size > 64 * 1024 * 1024) {
-      setNotice("This recording is too large to play");
+      setNotice(t("This recording is too large to play"));
       return;
     }
     let cast;
@@ -1336,14 +1455,14 @@ export default function App() {
   const splitActive = useCallback((direction: SplitDirection, profileId?: string) => {
     if (!activeTab) return;
     if (activeTab.panes.length >= MAX_PANES) {
-      setNotice(`A tab holds up to ${MAX_PANES} panes`);
+      setNotice(t("A tab holds up to {count} panes", { count: MAX_PANES }));
       return;
     }
     const box = paneElement(activeTab.activePaneId)?.getBoundingClientRect();
     const room = direction === "vertical" ? box?.width : box?.height;
     const minimum = direction === "vertical" ? MIN_PANE_WIDTH : MIN_PANE_HEIGHT;
     if (room && room < minimum * 2 + 1) {
-      setNotice("Not enough room to split this pane");
+      setNotice(t("Not enough room to split this pane"));
       return;
     }
     const profile = resolveProfile(profileId ?? activePane?.profile.id);
@@ -1407,7 +1526,7 @@ export default function App() {
     const source = tabsRef.current.find((tab) => tab.id === sourceId);
     if (!target || !source || target.id === source.id || closingRef.current.has(sourceId)) return;
     if (target.panes.length + source.panes.length > MAX_PANES) {
-      setNotice(`A tab holds ${MAX_PANES} panes at most`);
+      setNotice(t("A tab holds {count} panes at most", { count: MAX_PANES }));
       return;
     }
     const ids = new Map(source.panes.map((pane) => [pane.id, crypto.randomUUID()]));
@@ -1499,7 +1618,7 @@ export default function App() {
     if (!tab || tab.panes.length < 2) return;
     const neighbor = findNeighbor(paneRects(tab), tab.activePaneId, direction);
     if (!neighbor) {
-      setNotice(`No pane ${direction === "left" || direction === "right" ? `on the ${direction}` : direction === "up" ? "above" : "below"}`);
+      setNotice(direction === "left" ? t("No pane on the left") : direction === "right" ? t("No pane on the right") : direction === "up" ? t("No pane above") : t("No pane below"));
       return;
     }
     setTabs((current) => current.map((candidate) => candidate.id === tab.id ? { ...candidate, layout: swapPanes(candidate.layout, tab.activePaneId, neighbor), zoomedPaneId: undefined } : candidate));
@@ -1607,11 +1726,11 @@ export default function App() {
   }, []);
 
   const jumpToCommand = useCallback((direction: -1 | 1) => {
-    if (!getPane(activePane?.id)?.jumpToCommand(direction)) setNotice("This shell doesn't mark its commands");
+    if (!getPane(activePane?.id)?.jumpToCommand(direction)) setNotice(t("This shell doesn't mark its commands"));
   }, [activePane?.id]);
 
   const copyLastOutput = useCallback(() => {
-    setNotice(getPane(activePane?.id)?.copyLastOutput() ? "Output copied" : "No command output to copy yet");
+    setNotice(getPane(activePane?.id)?.copyLastOutput() ? t("Output copied") : t("No command output to copy yet"));
   }, [activePane?.id]);
 
   const keys = preferences.keybindings;
@@ -1619,7 +1738,7 @@ export default function App() {
     const pane = tab.panes.find((candidate) => candidate.id === tab.activePaneId) ?? tab.panes[0];
     return {
       id: `tab-${tab.id}`,
-      group: "Tabs",
+      group: t("Tabs"),
       label: tabTitle(tab),
       detail: pane?.cwd ? folderParts(pane.cwd).name : pane?.profile.name,
       icon: pane ? <ProfileIcon kind={pane.profile.kind} accent={pane.profile.accent} icon={pane.profile.icon} size={15} /> : undefined,
@@ -1627,7 +1746,7 @@ export default function App() {
       keywords: tab.panes.map((candidate) => `${candidate.profile.name} ${candidate.cwd ?? ""}`).join(" "),
       run: () => setActiveTabId(tab.id),
     };
-  }), [closing, tabs]);
+  }), [closing, tabs, preferences.language]);
   const openTabSwitcher = useCallback(() => {
     setPaletteMode("tabs");
     setPaletteOpen(true);
@@ -1649,7 +1768,7 @@ export default function App() {
     const now = Date.now();
     const typeIn = (command: string, run: boolean) => {
       const pane = getPane(tabsRef.current.find((tab) => tab.id === activeTabIdRef.current)?.activePaneId);
-      if (!pane) return setNotice("No shell to run it in");
+      if (!pane) return setNotice(t("No shell to run it in"));
       pane.write(run ? `${command}\r` : command);
       pane.focus();
     };
@@ -1660,110 +1779,113 @@ export default function App() {
         id: `history-${index}`,
         group: historyGroup(entry, now),
         label: more.length ? `${first} …` : first,
-        detail: [entry.cwd && folderParts(entry.cwd).name, entry.at !== undefined && entry.shell, failed && `exit ${entry.code}`].filter(Boolean).join(" · ") || undefined,
+        detail: [entry.cwd && folderParts(entry.cwd).name, entry.at !== undefined && entry.shell, failed && t("exit {code}", { code: String(entry.code) })].filter(Boolean).join(" · ") || undefined,
         icon: <History size={15} />,
         keywords: `${entry.command} ${entry.cwd ?? ""} ${entry.shell ?? ""}`,
         run: () => typeIn(entry.command, true),
-        alternate: { label: "type it without running", run: () => typeIn(entry.command, false) },
+        alternate: { label: t("type it without running"), run: () => typeIn(entry.command, false) },
       };
     });
-  }, [history, paletteMode]);
+  }, [history, paletteMode, preferences.language]);
 
   const commands = useMemo<PaletteCommand[]>(() => {
     const defaultProfile = resolveProfile();
     return [
-      { id: "new-tab", group: "Tabs", label: "New tab", detail: defaultProfile?.name, icon: <Plus size={15} />, shortcut: keys.newTab, run: () => openNewTab() },
-      { id: "save-workspace", group: "Workspaces", label: "Save these tabs as a workspace…", icon: <Save size={15} />, keywords: "layout session", run: saveTabsAsWorkspace },
-      ...workspaces.map((workspace): PaletteCommand => ({ id: `workspace-${workspace.id}`, group: "Workspaces", label: `Open workspace: ${workspace.name}`, detail: describeWorkspace(workspace), icon: <LayoutPanelTop size={15} />, keywords: "layout session tabs", run: () => openSavedWorkspace(workspace) })),
+      { id: "new-tab", group: t("Tabs"), label: t("New tab"), detail: defaultProfile?.name, icon: <Plus size={15} />, shortcut: keys.newTab, run: () => openNewTab() },
+      { id: "save-workspace", group: t("Workspaces"), label: t("Save these tabs as a workspace…"), icon: <Save size={15} />, keywords: "layout session", run: saveTabsAsWorkspace },
+      ...workspaces.map((workspace): PaletteCommand => ({ id: `workspace-${workspace.id}`, group: t("Workspaces"), label: t("Open workspace: {name}", { name: workspace.name }), detail: describeWorkspace(workspace), icon: <LayoutPanelTop size={15} />, keywords: "layout session tabs", run: () => openSavedWorkspace(workspace) })),
       ...preferences.savedCommands.filter((saved) => saved.command.trim()).map((saved): PaletteCommand => ({
-        id: `saved-${saved.id}`, group: "Saved commands", label: savedCommandLabel(saved), detail: saved.name.trim() ? saved.command.split(/\r?\n/)[0] : undefined,
+        id: `saved-${saved.id}`, group: t("Saved commands"), label: savedCommandLabel(saved), detail: saved.name.trim() ? saved.command.split(/\r?\n/)[0] : undefined,
         icon: <TerminalSquare size={15} />, keywords: `run snippet ${saved.command}`, shortcut: saved.shortcut, run: () => runSavedCommand(saved),
       })),
-      { id: "save-command", group: "Saved commands", label: "Save a command…", icon: <Plus size={15} />, keywords: "snippet saved commands", run: () => openSettings("behavior") },
-      ...(!offersAdministrator ? [] : [{ id: "new-administrator-tab", group: "Tabs", label: "New tab as administrator", detail: defaultProfile?.name, icon: <ShieldCheck size={15} />, keywords: "admin elevated uac sudo", shortcut: keys.newAdministratorTab, run: () => openAsAdmin() }]),
-      { id: "group-tab", group: "Tabs", label: "Add this tab to a new group…", icon: <FolderPlus size={15} />, keywords: "tab group gather fold", run: () => activeTab && !activeTab.pinned && groupTab(activeTab.id) },
-      { id: "rename-tab", group: "Tabs", label: "Rename tab", icon: <Pencil size={15} />, keywords: "title name", shortcut: keys.renameTab, run: () => activeTab && setRenamingTabId(activeTab.id) },
-      { id: "move-tab-left", group: "Tabs", label: "Move tab left", icon: <ArrowLeftRight size={15} />, keywords: "order reorder", shortcut: keys.moveTabLeft, run: () => shiftActiveTab(-1) },
-      { id: "move-tab-right", group: "Tabs", label: "Move tab right", icon: <ArrowLeftRight size={15} />, keywords: "order reorder", shortcut: keys.moveTabRight, run: () => shiftActiveTab(1) },
-      { id: "reopen-tab", group: "Tabs", label: "Reopen closed tab", icon: <Undo2 size={15} />, keywords: "undo restore closed", shortcut: keys.reopenTab || undefined, run: reopenClosedTab },
-      { id: "duplicate-tab", group: "Tabs", label: "Duplicate tab", icon: <CopyPlus size={15} />, run: () => activeTab && duplicateTab(activeTab.id) },
-      { id: "next-tab", group: "Tabs", label: "Next tab", icon: <ArrowLeftRight size={15} />, shortcut: keys.nextTab, run: () => cycleTab(1) },
-      { id: "previous-tab", group: "Tabs", label: "Previous tab", icon: <ArrowLeftRight size={15} />, shortcut: keys.previousTab, run: () => cycleTab(-1) },
-      { id: "close-tab", group: "Tabs", label: "Close tab", icon: <X size={15} />, shortcut: keys.closeTab, run: () => activeTab && closeTab(activeTab.id) },
-      { id: "close-other-tabs", group: "Tabs", label: "Close other tabs", icon: <PanelTopClose size={15} />, run: () => activeTab && removeTabs(closable(tabsRef.current.filter((tab) => tab.id !== activeTab.id))) },
-      ...(activeTab ? [{ id: "pin-tab", group: "Tabs", label: activeTab.pinned ? "Unpin this tab" : "Pin this tab", icon: activeTab.pinned ? <PinOff size={15} /> : <Pin size={15} />, keywords: "keep lock", run: () => togglePin(activeTab.id) }] : []),
+      { id: "save-command", group: t("Saved commands"), label: t("Save a command…"), icon: <Plus size={15} />, keywords: "snippet saved commands", run: () => openSettings("behavior") },
+      ...(!offersAdministrator ? [] : [{ id: "new-administrator-tab", group: t("Tabs"), label: t("New tab as administrator"), detail: defaultProfile?.name, icon: <ShieldCheck size={15} />, keywords: "admin elevated uac sudo", shortcut: keys.newAdministratorTab, run: () => openAsAdmin() }]),
+      { id: "group-tab", group: t("Tabs"), label: t("Add this tab to a new group…"), icon: <FolderPlus size={15} />, keywords: "tab group gather fold", run: () => activeTab && !activeTab.pinned && groupTab(activeTab.id) },
+      { id: "rename-tab", group: t("Tabs"), label: t("Rename tab"), icon: <Pencil size={15} />, keywords: "title name", shortcut: keys.renameTab, run: () => activeTab && setRenamingTabId(activeTab.id) },
+      { id: "move-tab-left", group: t("Tabs"), label: t("Move tab left"), icon: <ArrowLeftRight size={15} />, keywords: "order reorder", shortcut: keys.moveTabLeft, run: () => shiftActiveTab(-1) },
+      { id: "move-tab-right", group: t("Tabs"), label: t("Move tab right"), icon: <ArrowLeftRight size={15} />, keywords: "order reorder", shortcut: keys.moveTabRight, run: () => shiftActiveTab(1) },
+      { id: "reopen-tab", group: t("Tabs"), label: t("Reopen closed tab"), icon: <Undo2 size={15} />, keywords: "undo restore closed", shortcut: keys.reopenTab || undefined, run: reopenClosedTab },
+      { id: "duplicate-tab", group: t("Tabs"), label: t("Duplicate tab"), icon: <CopyPlus size={15} />, run: () => activeTab && duplicateTab(activeTab.id) },
+      { id: "next-tab", group: t("Tabs"), label: t("Next tab"), icon: <ArrowLeftRight size={15} />, shortcut: keys.nextTab, run: () => cycleTab(1) },
+      { id: "previous-tab", group: t("Tabs"), label: t("Previous tab"), icon: <ArrowLeftRight size={15} />, shortcut: keys.previousTab, run: () => cycleTab(-1) },
+      { id: "close-tab", group: t("Tabs"), label: t("Close tab"), icon: <X size={15} />, shortcut: keys.closeTab, run: () => activeTab && closeTab(activeTab.id) },
+      { id: "close-other-tabs", group: t("Tabs"), label: t("Close other tabs"), icon: <PanelTopClose size={15} />, run: () => activeTab && removeTabs(closable(tabsRef.current.filter((tab) => tab.id !== activeTab.id))) },
+      ...(activeTab ? [{ id: "pin-tab", group: t("Tabs"), label: activeTab.pinned ? t("Unpin this tab") : t("Pin this tab"), icon: activeTab.pinned ? <PinOff size={15} /> : <Pin size={15} />, keywords: "keep lock", run: () => togglePin(activeTab.id) }] : []),
       ...profiles.filter((profile) => profile.available).map((profile): PaletteCommand => ({
-        id: `new-${profile.id}`, group: "Profiles", label: profileCommandLabel(profile), detail: profileTag(profile) ?? (profileGroup(profile) === "custom" ? "Custom" : undefined),
+        id: `new-${profile.id}`, group: t("Profiles"), label: profileCommandLabel(profile), detail: profileTag(profile) ?? (profileGroup(profile) === "custom" ? t("Custom") : undefined),
         icon: <ProfileIcon kind={profile.kind} accent={profile.accent} icon={profile.icon} size={15} />, keywords: `${profile.kind} ${profileGroupLabels[profileGroup(profile)]} shell`, run: () => openNewTab(profile.id),
       })),
       ...(!offersAdministrator ? [] : profiles.filter((profile) => profile.available && profileGroup(profile) !== "ssh").map((profile): PaletteCommand => ({
-        id: `administrator-${profile.id}`, group: "Run as administrator", label: `${profile.name} as administrator`,
+        id: `administrator-${profile.id}`, group: t("Run as administrator"), label: t("{name} as administrator", { name: profile.name }),
         icon: <ShieldCheck size={15} />, keywords: `admin elevated uac sudo ${profile.kind}`, run: () => openAsAdmin(profile.id),
       }))),
-      { id: "split-right", group: "Panes", label: "Split right", icon: <Columns2 size={15} />, shortcut: keys.splitVertical, run: () => splitActive("vertical") },
-      { id: "split-down", group: "Panes", label: "Split down", icon: <Rows2 size={15} />, shortcut: keys.splitHorizontal, run: () => splitActive("horizontal") },
-      ...((activeTab?.panes.length ?? 0) > 1 ? [{ id: "zoom-pane", group: "Panes", label: activeTab?.zoomedPaneId ? "Show every pane" : "Zoom pane", icon: <Maximize2 size={15} />, keywords: "maximize fill focus", shortcut: keys.togglePaneZoom, run: togglePaneZoom }] : []),
-      { id: "close-pane", group: "Panes", label: "Close pane", icon: <SquareX size={15} />, shortcut: keys.closePane, run: closeActivePane },
+      { id: "split-right", group: t("Panes"), label: t("Split right"), icon: <Columns2 size={15} />, shortcut: keys.splitVertical, run: () => splitActive("vertical") },
+      { id: "split-down", group: t("Panes"), label: t("Split down"), icon: <Rows2 size={15} />, shortcut: keys.splitHorizontal, run: () => splitActive("horizontal") },
+      ...((activeTab?.panes.length ?? 0) > 1 ? [{ id: "zoom-pane", group: t("Panes"), label: activeTab?.zoomedPaneId ? t("Show every pane") : t("Zoom pane"), icon: <Maximize2 size={15} />, keywords: "maximize fill focus", shortcut: keys.togglePaneZoom, run: togglePaneZoom }] : []),
+      { id: "close-pane", group: t("Panes"), label: t("Close pane"), icon: <SquareX size={15} />, shortcut: keys.closePane, run: closeActivePane },
       ...(activeTab && activeTab.panes.length > 1 ? [
-        { id: "even-panes", group: "Panes", label: "Even out panes", icon: <Equal size={15} />, keywords: "equalize balance sizes", run: evenOutPanes },
+        { id: "even-panes", group: t("Panes"), label: t("Even out panes"), icon: <Equal size={15} />, keywords: "equalize balance sizes", run: evenOutPanes },
         ...(["left", "right", "up", "down"] as const).map((direction): PaletteCommand => ({
-          id: `swap-${direction}`, group: "Panes", label: `Swap pane ${direction === "up" ? "with the one above" : direction === "down" ? "with the one below" : `with the one on the ${direction}`}`, icon: <ArrowLeftRight size={15} />, keywords: "move exchange", run: () => swapActivePane(direction),
+          id: `swap-${direction}`, group: t("Panes"),
+          label: direction === "up" ? t("Swap pane with the one above") : direction === "down" ? t("Swap pane with the one below") : direction === "left" ? t("Swap pane with the one on the left") : t("Swap pane with the one on the right"),
+          icon: <ArrowLeftRight size={15} />, keywords: "move exchange", run: () => swapActivePane(direction),
         })),
       ] : []),
-      ...(activeTab && activeTab.panes.length > 1 ? [{ id: "pane-to-tab", group: "Panes", label: "Move pane to a new tab", icon: <SquareArrowOutUpRight size={15} />, keywords: "break detach split", run: () => void movePaneToNewTab(activeTab.id, activeTab.activePaneId) }] : []),
+      ...(activeTab && activeTab.panes.length > 1 ? [{ id: "pane-to-tab", group: t("Panes"), label: t("Move pane to a new tab"), icon: <SquareArrowOutUpRight size={15} />, keywords: "break detach split", run: () => void movePaneToNewTab(activeTab.id, activeTab.activePaneId) }] : []),
       ...(activeTab?.watch
-        ? [{ id: "unwatch", group: "Tabs", label: "Stop watching this tab", icon: <EyeOff size={15} />, run: () => watchTab(activeTab.id) }]
+        ? [{ id: "unwatch", group: t("Tabs"), label: t("Stop watching this tab"), icon: <EyeOff size={15} />, run: () => watchTab(activeTab.id) }]
         : activeTab ? [
-          { id: "watch-output", group: "Tabs", label: "Watch this tab for output", icon: <Eye size={15} />, keywords: "monitor activity notify", run: () => watchTab(activeTab.id, "output") },
-          { id: "watch-silence", group: "Tabs", label: `Watch this tab for ${SILENCE_SECONDS} s of silence`, icon: <Hourglass size={15} />, keywords: "monitor quiet idle notify", run: () => watchTab(activeTab.id, "silence") },
+          { id: "watch-output", group: t("Tabs"), label: t("Watch this tab for output"), icon: <Eye size={15} />, keywords: "monitor activity notify", run: () => watchTab(activeTab.id, "output") },
+          { id: "watch-silence", group: t("Tabs"), label: t("Watch this tab for {seconds} s of silence", { seconds: SILENCE_SECONDS }), icon: <Hourglass size={15} />, keywords: "monitor quiet idle notify", run: () => watchTab(activeTab.id, "silence") },
         ] : []),
-      { id: "broadcast-all", group: "Tabs", label: broadcastAll ? "Stop typing in every tab" : "Type in every tab", icon: <Radio size={15} />, keywords: "broadcast input sync all tabs servers", shortcut: keys.toggleBroadcastAll || undefined, run: toggleBroadcastAll },
-      { id: "broadcast", group: "Panes", label: activeTab?.broadcast ? "Stop typing in every pane" : "Type in every pane", icon: <Radio size={15} />, keywords: "broadcast input sync panes", shortcut: keys.toggleBroadcast, run: () => toggleBroadcast() },
+      { id: "broadcast-all", group: t("Tabs"), label: broadcastAll ? t("Stop typing in every tab") : t("Type in every tab"), icon: <Radio size={15} />, keywords: "broadcast input sync all tabs servers", shortcut: keys.toggleBroadcastAll || undefined, run: toggleBroadcastAll },
+      { id: "broadcast", group: t("Panes"), label: activeTab?.broadcast ? t("Stop typing in every pane") : t("Type in every pane"), icon: <Radio size={15} />, keywords: "broadcast input sync panes", shortcut: keys.toggleBroadcast, run: () => toggleBroadcast() },
       ...[undefined, ...tabColors].map((color): PaletteCommand => ({
-        id: `tab-color-${color?.id ?? "none"}`, group: "Tab color", label: `Tab color: ${color?.name ?? "None"}`, keywords: "colour",
+        id: `tab-color-${color?.id ?? "none"}`, group: t("Tab color"), label: t("Tab color: {name}", { name: color ? t(color.name) : t("None") }), keywords: "colour",
         icon: <span className={`palette__swatch ${color ? "" : "palette__swatch--none"}`} style={color ? { background: color.value } : undefined} />,
         run: () => activeTab && setTabColor(activeTab.id, color?.id),
       })),
-      { id: "find", group: "Terminal", label: "Find", icon: <Search size={15} />, shortcut: keys.find, run: openSearch },
-      { id: "copy", group: "Terminal", label: "Copy", icon: <Copy size={15} />, shortcut: "Ctrl+C", run: () => getPane(activePane?.id)?.copy() },
-      { id: "mark-mode", group: "Terminal", label: "Mark mode", detail: "Select with the keyboard", icon: <TextCursorInput size={15} />, keywords: "select keyboard copy cursor", shortcut: keys.markMode, run: () => getPane(activePane?.id)?.markMode() },
-      { id: "copy-colors", group: "Terminal", label: "Copy with colors", icon: <Palette size={15} />, keywords: "html rich formatted", run: () => { if (!getPane(activePane?.id)?.copyWithColors()) setNotice("Select some text first"); } },
-      { id: "paste", group: "Terminal", label: "Paste", icon: <ClipboardPaste size={15} />, shortcut: "Ctrl+V", run: () => getPane(activePane?.id)?.paste() },
-      { id: "select-all", group: "Terminal", label: "Select all", icon: <TextSelect size={15} />, run: () => getPane(activePane?.id)?.selectAll() },
-      { id: "clear", group: "Terminal", label: "Clear scrollback", icon: <Eraser size={15} />, run: () => getPane(activePane?.id)?.clear() },
-      { id: "previous-command", group: "Terminal", label: "Previous command", icon: <ArrowUpToLine size={15} />, keywords: "jump scroll prompt", shortcut: keys.previousCommand, run: () => jumpToCommand(-1) },
-      { id: "next-command", group: "Terminal", label: "Next command", icon: <ArrowDownToLine size={15} />, keywords: "jump scroll prompt", shortcut: keys.nextCommand, run: () => jumpToCommand(1) },
-      { id: "copy-output", group: "Terminal", label: "Copy last command output", icon: <ClipboardCheck size={15} />, keywords: "result", run: copyLastOutput },
-      { id: "switch-tab", group: "Tabs", label: "Switch to a tab…", icon: <ArrowLeftRight size={15} />, keywords: "go jump find tab", shortcut: keys.switchTab, run: () => requestAnimationFrame(openTabSwitcher) },
-      { id: "find-everywhere", group: "Terminal", label: "Find in every tab…", icon: <Search size={15} />, keywords: "search grep all tabs panes", shortcut: keys.findEverywhere, run: () => setFindEverywhereOpen(true) },
-      { id: "save-output", group: "Terminal", label: "Save output to a file…", icon: <FileDown size={15} />, keywords: "export log text scrollback", run: () => saveOutput("all") },
-      { id: "pane-zoom-in", group: "Panes", label: "Bigger text in this pane", detail: "Ctrl+Shift+Wheel", icon: <ZoomIn size={15} />, keywords: "font size zoom pane only", run: () => zoomPane(1) },
-      { id: "pane-zoom-out", group: "Panes", label: "Smaller text in this pane", icon: <ZoomOut size={15} />, keywords: "font size zoom pane only", run: () => zoomPane(-1) },
-      ...(activePane?.fontDelta ? [{ id: "pane-zoom-reset", group: "Panes", label: "Reset this pane's text size", icon: <ZoomIn size={15} />, keywords: "font size zoom pane", run: () => zoomPane(0) }] : []),
-      { id: "read-only", group: "Panes", label: activePane?.readOnly ? "Unlock pane" : "Make pane read-only", icon: activePane?.readOnly ? <LockOpen size={15} /> : <Lock size={15} />, keywords: "lock protect input keys", run: toggleReadOnly },
-      { id: "open-folder", group: "Terminal", label: `Open this folder in ${fileManagerName}`, detail: activePane?.cwd ? folderParts(activePane.cwd).name : undefined, icon: <FolderOpen size={15} />, keywords: "explorer directory cwd", run: openPaneFolder },
-      { id: "save-html", group: "Terminal", label: "Save output as a web page…", icon: <FileCode size={15} />, keywords: "export html colors report", run: () => saveOutput("html") },
-      { id: "log-output", group: "Terminal", label: logging.has(activePane?.id ?? "") ? "Stop logging" : "Log output to a file…", icon: <ScrollText size={15} />, keywords: "transcript script session text", run: toggleLog },
-      { id: "record-pane", group: "Terminal", label: recording.has(activePane?.id ?? "") ? "Stop recording" : "Record pane…", icon: <Video size={15} />, keywords: "asciinema cast demo video capture", run: toggleRecording },
-      { id: "search-history", group: "Terminal", label: "Search command history", icon: <History size={15} />, keywords: "previous commands run again recent", shortcut: keys.searchHistory, run: openHistory },
-      { id: "play-recording", group: "Terminal", label: "Play a recording…", icon: <Play size={15} />, keywords: "asciinema cast replay open", run: () => recordingInputRef.current?.click() },
-      { id: "save-last-output", group: "Terminal", label: "Save last command output to a file…", icon: <FileDown size={15} />, keywords: "export log result", run: () => saveOutput("last") },
-      ...recentFolders.map((folder): PaletteCommand => ({ id: `recent-${folder}`, group: "Recent folders", label: `Open a tab in ${folderParts(folder).name}`, detail: folderParts(folder).parent, icon: <FolderOpen size={15} />, keywords: `recent folder cd ${folder}`, run: () => openNewTab(undefined, folder) })),
-      { id: "zoom-in", group: "View", label: "Zoom in", icon: <ZoomIn size={15} />, shortcut: keys.zoomIn, run: () => adjustFontSize(1) },
-      { id: "zoom-out", group: "View", label: "Zoom out", icon: <Minus size={15} />, shortcut: keys.zoomOut, run: () => adjustFontSize(-1) },
-      { id: "zoom-reset", group: "View", label: "Reset zoom", shortcut: keys.zoomReset, run: () => setPreferences((current) => ({ ...current, fontSize: defaultPreferences.fontSize })) },
-      { id: "compact-tabs", group: "View", label: preferences.tabDensity === "compact" ? "Use normal tabs" : "Use compact tabs", run: () => setPreferences((current) => ({ ...current, tabDensity: current.tabDensity === "compact" ? "comfortable" : "compact" })) },
+      { id: "find", group: t("Terminal"), label: t("Find"), icon: <Search size={15} />, shortcut: keys.find, run: openSearch },
+      { id: "copy", group: t("Terminal"), label: t("Copy"), icon: <Copy size={15} />, shortcut: "Ctrl+C", run: () => getPane(activePane?.id)?.copy() },
+      { id: "mark-mode", group: t("Terminal"), label: t("Mark mode"), detail: t("Select with the keyboard"), icon: <TextCursorInput size={15} />, keywords: "select keyboard copy cursor", shortcut: keys.markMode, run: () => getPane(activePane?.id)?.markMode() },
+      { id: "copy-colors", group: t("Terminal"), label: t("Copy with colors"), icon: <Palette size={15} />, keywords: "html rich formatted", run: () => { if (!getPane(activePane?.id)?.copyWithColors()) setNotice(t("Select some text first")); } },
+      { id: "paste", group: t("Terminal"), label: t("Paste"), icon: <ClipboardPaste size={15} />, shortcut: "Ctrl+V", run: () => getPane(activePane?.id)?.paste() },
+      { id: "select-all", group: t("Terminal"), label: t("Select all"), icon: <TextSelect size={15} />, run: () => getPane(activePane?.id)?.selectAll() },
+      { id: "clear", group: t("Terminal"), label: t("Clear scrollback"), icon: <Eraser size={15} />, run: () => getPane(activePane?.id)?.clear() },
+      { id: "previous-command", group: t("Terminal"), label: t("Previous command"), icon: <ArrowUpToLine size={15} />, keywords: "jump scroll prompt", shortcut: keys.previousCommand, run: () => jumpToCommand(-1) },
+      { id: "next-command", group: t("Terminal"), label: t("Next command"), icon: <ArrowDownToLine size={15} />, keywords: "jump scroll prompt", shortcut: keys.nextCommand, run: () => jumpToCommand(1) },
+      { id: "copy-output", group: t("Terminal"), label: t("Copy last command output"), icon: <ClipboardCheck size={15} />, keywords: "result", run: copyLastOutput },
+      { id: "switch-tab", group: t("Tabs"), label: t("Switch to a tab…"), icon: <ArrowLeftRight size={15} />, keywords: "go jump find tab", shortcut: keys.switchTab, run: () => requestAnimationFrame(openTabSwitcher) },
+      { id: "find-everywhere", group: t("Terminal"), label: t("Find in every tab…"), icon: <Search size={15} />, keywords: "search grep all tabs panes", shortcut: keys.findEverywhere, run: () => setFindEverywhereOpen(true) },
+      { id: "save-output", group: t("Terminal"), label: t("Save output to a file…"), icon: <FileDown size={15} />, keywords: "export log text scrollback", run: () => saveOutput("all") },
+      { id: "pane-zoom-in", group: t("Panes"), label: t("Bigger text in this pane"), detail: "Ctrl+Shift+Wheel", icon: <ZoomIn size={15} />, keywords: "font size zoom pane only", run: () => zoomPane(1) },
+      { id: "pane-zoom-out", group: t("Panes"), label: t("Smaller text in this pane"), icon: <ZoomOut size={15} />, keywords: "font size zoom pane only", run: () => zoomPane(-1) },
+      ...(activePane?.fontDelta ? [{ id: "pane-zoom-reset", group: t("Panes"), label: t("Reset this pane's text size"), icon: <ZoomIn size={15} />, keywords: "font size zoom pane", run: () => zoomPane(0) }] : []),
+      { id: "read-only", group: t("Panes"), label: activePane?.readOnly ? t("Unlock pane") : t("Make pane read-only"), icon: activePane?.readOnly ? <LockOpen size={15} /> : <Lock size={15} />, keywords: "lock protect input keys", run: toggleReadOnly },
+      { id: "open-folder", group: t("Terminal"), label: t("Open this folder in {app}", { app: t(fileManagerName) }), detail: activePane?.cwd ? folderParts(activePane.cwd).name : undefined, icon: <FolderOpen size={15} />, keywords: "explorer directory cwd", run: openPaneFolder },
+      { id: "save-html", group: t("Terminal"), label: t("Save output as a web page…"), icon: <FileCode size={15} />, keywords: "export html colors report", run: () => saveOutput("html") },
+      { id: "log-output", group: t("Terminal"), label: logging.has(activePane?.id ?? "") ? t("Stop logging") : t("Log output to a file…"), icon: <ScrollText size={15} />, keywords: "transcript script session text", run: toggleLog },
+      { id: "record-pane", group: t("Terminal"), label: recording.has(activePane?.id ?? "") ? t("Stop recording") : t("Record pane…"), icon: <Video size={15} />, keywords: "asciinema cast demo video capture", run: toggleRecording },
+      ...(settingsFile ? [{ id: "settings-file", group: t("Settings"), label: t("Open the settings file"), icon: <FileCode size={15} />, keywords: "json edit text settings.json", run: openSettingsFile }] : []),
+      { id: "search-history", group: t("Terminal"), label: t("Search command history"), icon: <History size={15} />, keywords: "previous commands run again recent", shortcut: keys.searchHistory, run: openHistory },
+      { id: "play-recording", group: t("Terminal"), label: t("Play a recording…"), icon: <Play size={15} />, keywords: "asciinema cast replay open", run: () => recordingInputRef.current?.click() },
+      { id: "save-last-output", group: t("Terminal"), label: t("Save last command output to a file…"), icon: <FileDown size={15} />, keywords: "export log result", run: () => saveOutput("last") },
+      ...recentFolders.map((folder): PaletteCommand => ({ id: `recent-${folder}`, group: t("Recent folders"), label: t("Open a tab in {folder}", { folder: folderParts(folder).name }), detail: folderParts(folder).parent, icon: <FolderOpen size={15} />, keywords: `recent folder cd ${folder}`, run: () => openNewTab(undefined, folder) })),
+      { id: "zoom-in", group: t("View"), label: t("Zoom in"), icon: <ZoomIn size={15} />, shortcut: keys.zoomIn, run: () => adjustFontSize(1) },
+      { id: "zoom-out", group: t("View"), label: t("Zoom out"), icon: <Minus size={15} />, shortcut: keys.zoomOut, run: () => adjustFontSize(-1) },
+      { id: "zoom-reset", group: t("View"), label: t("Reset zoom"), shortcut: keys.zoomReset, run: () => setPreferences((current) => ({ ...current, fontSize: defaultPreferences.fontSize })) },
+      { id: "compact-tabs", group: t("View"), label: preferences.tabDensity === "compact" ? t("Use normal tabs") : t("Use compact tabs"), run: () => setPreferences((current) => ({ ...current, tabDensity: current.tabDensity === "compact" ? "comfortable" : "compact" })) },
       ...[...themes, ...preferences.customThemes].map((candidate): PaletteCommand => ({
-        id: `theme-${candidate.id}`, group: "Theme", label: `Theme: ${candidate.name}`, keywords: `color scheme ${candidate.scheme}`,
+        id: `theme-${candidate.id}`, group: t("Theme"), label: t("Theme: {name}", { name: candidate.name }), keywords: `color scheme ${candidate.scheme}`,
         icon: <span className="palette__swatch" style={{ background: candidate.background, boxShadow: `inset 0 0 0 4px ${candidate.background}, inset 0 0 0 9px ${candidate.accent}` }} />,
         run: () => setPreferences((current) => ({ ...current, themeId: candidate.id, accent: candidate.accent })),
       })),
-      { id: "settings", group: "App", label: "Settings", icon: <Settings2 size={15} />, shortcut: keys.settings, run: () => openSettings() },
-      { id: "appearance", group: "App", label: "Appearance settings", icon: <Palette size={15} />, keywords: "theme font", run: () => openSettings("appearance") },
-      { id: "keyboard", group: "App", label: "Keyboard shortcuts", icon: <Keyboard size={15} />, keywords: "keybindings", run: () => openSettings("keyboard") },
-      { id: "profiles", group: "App", label: "Profile settings", icon: <Monitor size={15} />, keywords: "shells wsl ssh custom default", run: () => openSettings("profiles") },
+      { id: "settings", group: t("App"), label: t("Settings"), icon: <Settings2 size={15} />, shortcut: keys.settings, run: () => openSettings() },
+      { id: "appearance", group: t("App"), label: t("Appearance settings"), icon: <Palette size={15} />, keywords: "theme font", run: () => openSettings("appearance") },
+      { id: "keyboard", group: t("App"), label: t("Keyboard shortcuts"), icon: <Keyboard size={15} />, keywords: "keybindings", run: () => openSettings("keyboard") },
+      { id: "profiles", group: t("App"), label: t("Profile settings"), icon: <Monitor size={15} />, keywords: "shells wsl ssh custom default", run: () => openSettings("profiles") },
     ];
-  }, [activePane?.id, activeTab, adjustFontSize, closeActivePane, closeTab, copyLastOutput, cycleTab, duplicateTab, shiftActiveTab, groupTab, jumpToCommand, keys, openAsAdmin, openNewTab, openSavedWorkspace, openSearch, saveTabsAsWorkspace, workspaces, openSettings, preferences.customThemes, preferences.tabDensity, profiles, removeTabs, resolveProfile, setTabColor, splitActive, toggleBroadcast, togglePaneZoom, watchTab, runSavedCommand, preferences.savedCommands, saveOutput, recentFolders, logging, recording, toggleRecording, openHistory, toggleLog, togglePin, movePaneToNewTab, evenOutPanes, swapActivePane, broadcastAll, toggleBroadcastAll, openPaneFolder, toggleReadOnly, reopenClosedTab, zoomPane]);
+  }, [preferences.language, settingsFile, openSettingsFile, activePane?.id, activeTab, adjustFontSize, closeActivePane, closeTab, copyLastOutput, cycleTab, duplicateTab, shiftActiveTab, groupTab, jumpToCommand, keys, openAsAdmin, openNewTab, openSavedWorkspace, openSearch, saveTabsAsWorkspace, workspaces, openSettings, preferences.customThemes, preferences.tabDensity, profiles, removeTabs, resolveProfile, setTabColor, splitActive, toggleBroadcast, togglePaneZoom, watchTab, runSavedCommand, preferences.savedCommands, saveOutput, recentFolders, logging, recording, toggleRecording, openHistory, toggleLog, togglePin, movePaneToNewTab, evenOutPanes, swapActivePane, broadcastAll, toggleBroadcastAll, openPaneFolder, toggleReadOnly, reopenClosedTab, zoomPane]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -1860,26 +1982,26 @@ export default function App() {
           ...members.map((profile): MenuEntry => ({
             id: profile.id,
             label: profile.name,
-            detail: profile.available ? (grouped ? undefined : profileTag(profile)) : profileGroup(profile) === "custom" ? "Program not found" : "Not installed",
+            detail: profile.available ? (grouped ? undefined : profileTag(profile)) : profileGroup(profile) === "custom" ? t("Program not found") : t("Not installed"),
             disabled: !profile.available,
             icon: <ProfileIcon kind={profile.kind} accent={profile.accent} icon={profile.icon} />,
             shortcut: profile.id === defaultId ? keys.newTab : undefined,
             run: () => openNewTab(profile.id),
-            alternate: !offersAdministrator || profileGroup(profile) === "ssh" ? undefined : { label: "Run as administrator", icon: <ShieldCheck size={14} />, run: () => openAsAdmin(profile.id) },
+            alternate: !offersAdministrator || profileGroup(profile) === "ssh" ? undefined : { label: t("Run as administrator"), icon: <ShieldCheck size={14} />, run: () => openAsAdmin(profile.id) },
           })),
         ]),
         ...(recentFolders.length ? [
           "separator" as const,
-          { heading: "Recent folders" },
+          { heading: t("Recent folders") },
           ...recentFolders.slice(0, 5).map((folder): MenuEntry => ({ id: `recent-${folder}`, label: folderParts(folder).name, detail: folderParts(folder).parent, icon: <FolderOpen size={15} />, run: () => openNewTab(undefined, folder) })),
         ] : []),
         "separator",
-        { heading: "Workspaces" },
+        { heading: t("Workspaces") },
         ...workspaces.map((workspace): MenuEntry => ({ id: `workspace-${workspace.id}`, label: workspace.name, detail: describeWorkspace(workspace), icon: <LayoutPanelTop size={15} />, run: () => openSavedWorkspace(workspace) })),
-        { id: "save-workspace", label: "Save these tabs as a workspace…", icon: <Save size={15} />, run: saveTabsAsWorkspace },
+        { id: "save-workspace", label: t("Save these tabs as a workspace…"), icon: <Save size={15} />, run: saveTabsAsWorkspace },
         "separator",
-        { id: "palette", label: "Command palette", icon: <Search size={15} />, shortcut: keys.commandPalette, run: () => setPaletteOpen(true) },
-        { id: "settings", label: "Settings", icon: <Settings2 size={15} />, shortcut: keys.settings, run: () => openSettings() },
+        { id: "palette", label: t("Command palette"), icon: <Search size={15} />, shortcut: keys.commandPalette, run: () => setPaletteOpen(true) },
+        { id: "settings", label: t("Settings"), icon: <Settings2 size={15} />, shortcut: keys.settings, run: () => openSettings() },
       ];
     }
     if (open.kind === "group") {
@@ -1887,9 +2009,9 @@ export default function App() {
       const group = members[0]?.group;
       if (!group) return [];
       return [
-        { id: "rename-group", label: "Rename group…", icon: <Pencil size={15} />, run: () => renameGroup(open.groupId) },
-        { id: "fold-group", label: group.folded ? "Show its tabs" : "Fold it away", run: () => toggleGroup(open.groupId) },
-        { id: "new-in-group", label: "New tab in this group", icon: <Plus size={15} />, run: () => {
+        { id: "rename-group", label: t("Rename group…"), icon: <Pencil size={15} />, run: () => renameGroup(open.groupId) },
+        { id: "fold-group", label: group.folded ? t("Show its tabs") : t("Fold it away"), run: () => toggleGroup(open.groupId) },
+        { id: "new-in-group", label: t("New tab in this group"), icon: <Plus size={15} />, run: () => {
           const profile = resolveProfile();
           if (!profile) return;
           const next = { ...makeTab(profile, currentFolder()), group };
@@ -1897,20 +2019,20 @@ export default function App() {
           setActiveTabId(next.id);
         } },
         "separator",
-        { heading: "Color" },
+        { heading: t("Color") },
         {
-          label: "Group color",
+          label: t("Group color"),
           swatches: tabColors.map((option) => ({
             id: `group-color-${option.id}`,
-            label: option.name,
+            label: t(option.name),
             color: option.value,
             checked: group.color === option.id,
             run: () => setTabs((current) => updateGroup(current, open.groupId, { color: option.id })),
           })),
         },
         "separator",
-        { id: "ungroup", label: "Ungroup", icon: <FolderMinus size={15} />, run: () => setTabs((current) => ungroup(current, open.groupId)) },
-        { id: "close-group", label: `Close its ${members.length === 1 ? "tab" : `${members.length} tabs`}`, icon: <X size={15} />, disabled: closable(members).length === 0, run: () => removeTabs(closable(members)) },
+        { id: "ungroup", label: t("Ungroup"), icon: <FolderMinus size={15} />, run: () => setTabs((current) => ungroup(current, open.groupId)) },
+        { id: "close-group", label: members.length === 1 ? t("Close its tab") : t("Close its {count} tabs", { count: members.length }), icon: <X size={15} />, disabled: closable(members).length === 0, run: () => removeTabs(closable(members)) },
       ];
     }
     if (open.kind === "tab") {
@@ -1919,67 +2041,67 @@ export default function App() {
       const inGroup = tabs[index]?.group;
       const groups = [...new Map(tabs.flatMap((tab) => tab.group && tab.group.id !== inGroup?.id ? [[tab.group.id, tab.group] as const] : [])).values()];
       return [
-        { id: "rename", label: "Rename tab", icon: <Pencil size={15} />, shortcut: keys.renameTab, run: () => setRenamingTabId(open.tabId) },
-        { id: "pin", label: tabs[index]?.pinned ? "Unpin tab" : "Pin tab", icon: tabs[index]?.pinned ? <PinOff size={15} /> : <Pin size={15} />, run: () => togglePin(open.tabId) },
+        { id: "rename", label: t("Rename tab"), icon: <Pencil size={15} />, shortcut: keys.renameTab, run: () => setRenamingTabId(open.tabId) },
+        { id: "pin", label: tabs[index]?.pinned ? t("Unpin tab") : t("Pin tab"), icon: tabs[index]?.pinned ? <PinOff size={15} /> : <Pin size={15} />, run: () => togglePin(open.tabId) },
         ...(tabs[index]?.pinned ? [] : [
-          { id: "group-new", label: "Add to a new group…", icon: <FolderPlus size={15} />, run: () => groupTab(open.tabId) },
-          ...groups.map((group) => ({ id: `group-${group.id}`, label: `Add to ${group.name}`, icon: <span className="menu__dot" style={{ background: tabColorValue(group.color) }} />, run: () => setTabs((current) => joinGroup(current, open.tabId, group)) })),
-          ...(inGroup ? [{ id: "group-leave", label: `Remove from ${inGroup.name}`, icon: <FolderMinus size={15} />, run: () => setTabs((current) => leaveGroup(current, open.tabId)) }] : []),
+          { id: "group-new", label: t("Add to a new group…"), icon: <FolderPlus size={15} />, run: () => groupTab(open.tabId) },
+          ...groups.map((group) => ({ id: `group-${group.id}`, label: t("Add to {name}", { name: group.name }), icon: <span className="menu__dot" style={{ background: tabColorValue(group.color) }} />, run: () => setTabs((current) => joinGroup(current, open.tabId, group)) })),
+          ...(inGroup ? [{ id: "group-leave", label: t("Remove from {name}", { name: inGroup.name }), icon: <FolderMinus size={15} />, run: () => setTabs((current) => leaveGroup(current, open.tabId)) }] : []),
         ]),
-        { id: "duplicate", label: "Duplicate tab", icon: <CopyPlus size={15} />, run: () => duplicateTab(open.tabId) },
-        ...(nativeHost && tabs.length > 1 ? [{ id: "new-window", label: "Move to new window", icon: <AppWindow size={15} />, run: () => void moveTabOut(open.tabId, true) }] : []),
-        ...(!offersAdministrator ? [] : [{ id: "administrator", label: "Open as administrator", icon: <ShieldCheck size={15} />, run: () => openTabAsAdmin(open.tabId) }]),
-        { id: "split-right", label: "Split right", icon: <Columns2 size={15} />, disabled: open.tabId !== activeTabId, run: () => splitActive("vertical") },
-        { id: "broadcast", label: tabs[index]?.broadcast ? "Stop typing in every pane" : "Type in every pane", icon: <Radio size={15} />, shortcut: open.tabId === activeTabId ? keys.toggleBroadcast : undefined, run: () => toggleBroadcast(open.tabId) },
-        ...(open.tabId !== activeTabId && activeTab ? [{ id: "merge", label: "Move into the tab in front", detail: tabTitle(activeTab), icon: <Combine size={15} />, disabled: activeTab.panes.length + (tabs[index]?.panes.length ?? 0) > MAX_PANES, run: () => void mergeIntoActiveTab(open.tabId) }] : []),
+        { id: "duplicate", label: t("Duplicate tab"), icon: <CopyPlus size={15} />, run: () => duplicateTab(open.tabId) },
+        ...(nativeHost && tabs.length > 1 ? [{ id: "new-window", label: t("Move to new window"), icon: <AppWindow size={15} />, run: () => void moveTabOut(open.tabId, true) }] : []),
+        ...(!offersAdministrator ? [] : [{ id: "administrator", label: t("Open as administrator"), icon: <ShieldCheck size={15} />, run: () => openTabAsAdmin(open.tabId) }]),
+        { id: "split-right", label: t("Split right"), icon: <Columns2 size={15} />, disabled: open.tabId !== activeTabId, run: () => splitActive("vertical") },
+        { id: "broadcast", label: tabs[index]?.broadcast ? t("Stop typing in every pane") : t("Type in every pane"), icon: <Radio size={15} />, shortcut: open.tabId === activeTabId ? keys.toggleBroadcast : undefined, run: () => toggleBroadcast(open.tabId) },
+        ...(open.tabId !== activeTabId && activeTab ? [{ id: "merge", label: t("Move into the tab in front"), detail: tabTitle(activeTab), icon: <Combine size={15} />, disabled: activeTab.panes.length + (tabs[index]?.panes.length ?? 0) > MAX_PANES, run: () => void mergeIntoActiveTab(open.tabId) }] : []),
         ...(tabs[index]?.watch
-          ? [{ id: "unwatch", label: "Stop watching", icon: <EyeOff size={15} />, run: () => watchTab(open.tabId) }]
+          ? [{ id: "unwatch", label: t("Stop watching"), icon: <EyeOff size={15} />, run: () => watchTab(open.tabId) }]
           : [
-            { id: "watch-output", label: "Watch for output", icon: <Eye size={15} />, run: () => watchTab(open.tabId, "output") },
-            { id: "watch-silence", label: `Watch for ${SILENCE_SECONDS} s of silence`, icon: <Hourglass size={15} />, run: () => watchTab(open.tabId, "silence") },
+            { id: "watch-output", label: t("Watch for output"), icon: <Eye size={15} />, run: () => watchTab(open.tabId, "output") },
+            { id: "watch-silence", label: t("Watch for {seconds} s of silence", { seconds: SILENCE_SECONDS }), icon: <Hourglass size={15} />, run: () => watchTab(open.tabId, "silence") },
           ]),
         "separator",
-        { heading: "Color" },
+        { heading: t("Color") },
         {
-          label: "Tab color",
+          label: t("Tab color"),
           swatches: [undefined, ...tabColors].map((option) => ({
             id: `color-${option?.id ?? "none"}`,
-            label: option?.name ?? "No color",
+            label: option ? t(option.name) : t("No color"),
             color: option?.value,
             checked: color === option?.id,
             run: () => setTabColor(open.tabId, option?.id),
           })),
         },
         "separator",
-        { id: "close-right", label: "Close tabs to the right", disabled: closable(tabs.slice(index + 1)).length === 0, run: () => removeTabs(closable(tabs.slice(index + 1))) },
-        { id: "close-others", label: "Close other tabs", disabled: closable(tabs.filter((tab) => tab.id !== open.tabId)).length === 0, run: () => removeTabs(closable(tabs.filter((tab) => tab.id !== open.tabId))) },
-        { id: "close", label: "Close tab", icon: <X size={15} />, shortcut: open.tabId === activeTabId ? keys.closeTab : undefined, run: () => closeTab(open.tabId) },
+        { id: "close-right", label: t("Close tabs to the right"), disabled: closable(tabs.slice(index + 1)).length === 0, run: () => removeTabs(closable(tabs.slice(index + 1))) },
+        { id: "close-others", label: t("Close other tabs"), disabled: closable(tabs.filter((tab) => tab.id !== open.tabId)).length === 0, run: () => removeTabs(closable(tabs.filter((tab) => tab.id !== open.tabId))) },
+        { id: "close", label: t("Close tab"), icon: <X size={15} />, shortcut: open.tabId === activeTabId ? keys.closeTab : undefined, run: () => closeTab(open.tabId) },
       ];
     }
     const pane = getPane(activePane?.id);
     const full = (activeTab?.panes.length ?? 0) >= MAX_PANES;
     return [
-      { id: "copy", label: "Copy", icon: <Copy size={15} />, shortcut: "Ctrl+C", disabled: !pane?.hasSelection(), run: () => pane?.copy() },
-      { id: "copy-colors", label: "Copy with colors", icon: <Palette size={15} />, disabled: !pane?.hasSelection(), run: () => pane?.copyWithColors() },
-      { id: "paste", label: "Paste", icon: <ClipboardPaste size={15} />, shortcut: "Ctrl+V", run: () => pane?.paste() },
-      { id: "select-all", label: "Select all", icon: <TextSelect size={15} />, run: () => pane?.selectAll() },
-      { id: "copy-output", label: "Copy last output", icon: <ClipboardCheck size={15} />, disabled: !pane?.hasCommandOutput(), run: copyLastOutput },
-      { id: "save-output", label: "Save output…", icon: <FileDown size={15} />, run: () => saveOutput("all") },
-      { id: "save-html", label: "Save as a web page…", icon: <FileCode size={15} />, run: () => saveOutput("html") },
-      { id: "read-only", label: activePane?.readOnly ? "Unlock pane" : "Make read-only", icon: activePane?.readOnly ? <LockOpen size={15} /> : <Lock size={15} />, run: toggleReadOnly },
-      { id: "open-folder", label: `Open folder in ${fileManagerName}`, icon: <FolderOpen size={15} />, disabled: !activePane?.cwd, run: openPaneFolder },
-      { id: "log-output", label: logging.has(activePane?.id ?? "") ? "Stop logging" : "Log output to a file…", icon: <ScrollText size={15} />, run: toggleLog },
-      { id: "record-pane", label: recording.has(activePane?.id ?? "") ? "Stop recording" : "Record pane…", icon: <Video size={15} />, run: toggleRecording },
+      { id: "copy", label: t("Copy"), icon: <Copy size={15} />, shortcut: "Ctrl+C", disabled: !pane?.hasSelection(), run: () => pane?.copy() },
+      { id: "copy-colors", label: t("Copy with colors"), icon: <Palette size={15} />, disabled: !pane?.hasSelection(), run: () => pane?.copyWithColors() },
+      { id: "paste", label: t("Paste"), icon: <ClipboardPaste size={15} />, shortcut: "Ctrl+V", run: () => pane?.paste() },
+      { id: "select-all", label: t("Select all"), icon: <TextSelect size={15} />, run: () => pane?.selectAll() },
+      { id: "copy-output", label: t("Copy last output"), icon: <ClipboardCheck size={15} />, disabled: !pane?.hasCommandOutput(), run: copyLastOutput },
+      { id: "save-output", label: t("Save output…"), icon: <FileDown size={15} />, run: () => saveOutput("all") },
+      { id: "save-html", label: t("Save as a web page…"), icon: <FileCode size={15} />, run: () => saveOutput("html") },
+      { id: "read-only", label: activePane?.readOnly ? t("Unlock pane") : t("Make read-only"), icon: activePane?.readOnly ? <LockOpen size={15} /> : <Lock size={15} />, run: toggleReadOnly },
+      { id: "open-folder", label: t("Open folder in {app}", { app: t(fileManagerName) }), icon: <FolderOpen size={15} />, disabled: !activePane?.cwd, run: openPaneFolder },
+      { id: "log-output", label: logging.has(activePane?.id ?? "") ? t("Stop logging") : t("Log output to a file…"), icon: <ScrollText size={15} />, run: toggleLog },
+      { id: "record-pane", label: recording.has(activePane?.id ?? "") ? t("Stop recording") : t("Record pane…"), icon: <Video size={15} />, run: toggleRecording },
       "separator",
-      { id: "find", label: "Find…", icon: <Search size={15} />, shortcut: keys.find, run: openSearch },
-      { id: "split-right", label: "Split right", icon: <Columns2 size={15} />, shortcut: keys.splitVertical, disabled: full, run: () => splitActive("vertical") },
-      { id: "split-down", label: "Split down", icon: <Rows2 size={15} />, shortcut: keys.splitHorizontal, disabled: full, run: () => splitActive("horizontal") },
-      ...((activeTab?.panes.length ?? 0) > 1 ? [{ id: "zoom-pane", label: activeTab?.zoomedPaneId ? "Show every pane" : "Zoom pane", icon: <Maximize2 size={15} />, shortcut: keys.togglePaneZoom, run: togglePaneZoom }] : []),
+      { id: "find", label: t("Find…"), icon: <Search size={15} />, shortcut: keys.find, run: openSearch },
+      { id: "split-right", label: t("Split right"), icon: <Columns2 size={15} />, shortcut: keys.splitVertical, disabled: full, run: () => splitActive("vertical") },
+      { id: "split-down", label: t("Split down"), icon: <Rows2 size={15} />, shortcut: keys.splitHorizontal, disabled: full, run: () => splitActive("horizontal") },
+      ...((activeTab?.panes.length ?? 0) > 1 ? [{ id: "zoom-pane", label: activeTab?.zoomedPaneId ? t("Show every pane") : t("Zoom pane"), icon: <Maximize2 size={15} />, shortcut: keys.togglePaneZoom, run: togglePaneZoom }] : []),
       "separator",
-      { id: "clear", label: "Clear scrollback", icon: <Eraser size={15} />, run: () => pane?.clear() },
-      ...(activeTab && activeTab.panes.length > 1 ? [{ id: "even-panes", label: "Even out panes", icon: <Equal size={15} />, run: evenOutPanes }] : []),
-      ...(activeTab && activeTab.panes.length > 1 ? [{ id: "pane-to-tab", label: "Move to a new tab", icon: <SquareArrowOutUpRight size={15} />, run: () => void movePaneToNewTab(activeTab.id, activeTab.activePaneId) }] : []),
-      { id: "close-pane", label: (activeTab?.panes.length ?? 0) > 1 ? "Close pane" : "Close tab", icon: <SquareX size={15} />, shortcut: (activeTab?.panes.length ?? 0) > 1 ? keys.closePane : keys.closeTab, run: closeActivePane },
+      { id: "clear", label: t("Clear scrollback"), icon: <Eraser size={15} />, run: () => pane?.clear() },
+      ...(activeTab && activeTab.panes.length > 1 ? [{ id: "even-panes", label: t("Even out panes"), icon: <Equal size={15} />, run: evenOutPanes }] : []),
+      ...(activeTab && activeTab.panes.length > 1 ? [{ id: "pane-to-tab", label: t("Move to a new tab"), icon: <SquareArrowOutUpRight size={15} />, run: () => void movePaneToNewTab(activeTab.id, activeTab.activePaneId) }] : []),
+      { id: "close-pane", label: (activeTab?.panes.length ?? 0) > 1 ? t("Close pane") : t("Close tab"), icon: <SquareX size={15} />, shortcut: (activeTab?.panes.length ?? 0) > 1 ? keys.closePane : keys.closeTab, run: closeActivePane },
     ];
   };
 
@@ -2002,7 +2124,7 @@ export default function App() {
         event.target.value = "";
         if (file) void playRecording(file);
       }} />
-      {nativeHost && !isWindows && !isQuickTerminal && <ResizeEdges />}
+      {nativeHost && platform === "linux" && !isQuickTerminal && <ResizeEdges />}
       {drawn.backgroundMode === "image" && backgroundUrl && <BackgroundImage url={backgroundUrl} look={drawn} />}
       <Titlebar
         tabs={tabs}
@@ -2038,7 +2160,7 @@ export default function App() {
         onOpenSettings={() => openSettings()}
       />
 
-      {tabsOnSide && <aside className="tab-sidebar" ref={setSidebar} aria-label="Tabs" />}
+      {tabsOnSide && <aside className="tab-sidebar" ref={setSidebar} aria-label={t("Tabs")} />}
       <div className="workspace">
         {tabs.map((tab) => {
           const visible = tab.id === activeTabId;
@@ -2122,7 +2244,7 @@ export default function App() {
                       style={dividerStyle(divider)}
                       role="separator"
                       aria-orientation={divider.direction === "vertical" ? "vertical" : "horizontal"}
-                      aria-label="Resize panes"
+                      aria-label={t("Resize panes")}
                       onPointerDown={(event) => beginPaneResize(event, tab.id, divider)}
                     />
                   );
@@ -2134,10 +2256,10 @@ export default function App() {
 
         {noShells && (
           <div className="empty-state">
-            <h2>No shell found</h2>
+            <h2>{t("No shell found")}</h2>
             <p>{isWindows
-              ? "Shelduck looks for PowerShell, Command Prompt, Git Bash and WSL. None of them could be found on this PC."
-              : "Shelduck looks for bash, zsh, fish and PowerShell. None of them could be found on this computer."}</p>
+              ? t("Shelduck looks for PowerShell, Command Prompt, Git Bash and WSL. None of them could be found on this PC.")
+              : t("Shelduck looks for bash, zsh, fish and PowerShell. None of them could be found on this computer.")}</p>
           </div>
         )}
 
@@ -2157,7 +2279,7 @@ export default function App() {
         />
       </div>
 
-      {menu && <Menu {...menu} label={menu.kind === "profiles" ? "Open a profile" : menu.kind === "tab" ? "Tab" : menu.kind === "group" ? "Tab group" : "Terminal"} width={menu.kind === "terminal" ? 250 : menu.kind === "tab" || menu.kind === "group" ? 260 : 280} entries={menuEntries(menu)} onClose={() => { setMenu(null); closeOverlayFocus(); }} />}
+      {menu && <Menu {...menu} label={menu.kind === "profiles" ? t("Open a profile") : menu.kind === "tab" ? t("Tab") : menu.kind === "group" ? t("Tab group") : t("Terminal")} width={menu.kind === "terminal" ? 250 : menu.kind === "tab" || menu.kind === "group" ? 260 : 280} entries={menuEntries(menu)} onClose={() => { setMenu(null); closeOverlayFocus(); }} />}
 
       <Suspense fallback={null}>
         <FindEverywhere
@@ -2184,7 +2306,7 @@ export default function App() {
           onReset={() => {
             setPreferences({ ...defaultPreferences, keybindings: { ...defaultKeybindings } });
             void forgetBackgroundImage().catch(() => undefined);
-            setNotice("Settings reset");
+            setNotice(t("Settings reset"));
           }}
           onClearSession={() => {
             clearSession();
@@ -2198,14 +2320,15 @@ export default function App() {
           workspaces={workspaces}
           quickTerminalProblem={quickTerminalProblem}
           sync={syncsSettings ? { problem: syncProblem, choose: () => void chooseSyncFile() } : undefined}
+          settingsFile={settingsFile ? { ...settingsFile, open: openSettingsFile } : undefined}
           onWorkspacesChange={changeWorkspaces}
           administrator={isAdministrator}
         />
         <CommandPalette
           open={paletteOpen}
           commands={paletteMode === "tabs" ? tabCommands : paletteMode === "history" ? historyCommands : commands}
-          placeholder={paletteMode === "tabs" ? "Type part of a tab's name, folder or shell" : paletteMode === "history" ? "Search the commands you ran, in every shell" : undefined}
-          empty={paletteMode === "tabs" ? "No tab matches" : paletteMode === "history" ? (history.length ? "No command matches" : "Commands you run in any shell show up here") : undefined}
+          placeholder={paletteMode === "tabs" ? t("Type part of a tab's name, folder or shell") : paletteMode === "history" ? t("Search the commands you ran, in every shell") : undefined}
+          empty={paletteMode === "tabs" ? t("No tab matches") : paletteMode === "history" ? (history.length ? t("No command matches") : t("Commands you run in any shell show up here")) : undefined}
           fromQuery={paletteMode === "commands" ? paletteSsh : undefined}
           limit={paletteMode === "history" ? 300 : undefined}
           code={paletteMode === "history"}
@@ -2237,7 +2360,10 @@ export default function App() {
                 </label>
               ))}
               <div className="dialog__actions">
-                <button className="button" type="button" onClick={() => setConfirmation(null)}>Cancel</button>
+                <button className="button" type="button" onClick={() => setConfirmation(null)}>{t("Cancel")}</button>
+                {confirmation.alternative && (
+                  <button className="button" type="button" onClick={() => { const { run } = confirmation.alternative!; setConfirmation(null); run(); }}>{confirmation.alternative.action}</button>
+                )}
                 <button className="button button--primary" type="submit" autoFocus={!confirmation.inputs?.length}>{confirmation.action}</button>
               </div>
             </form>
@@ -2247,6 +2373,13 @@ export default function App() {
 
       {dock && <div className="dock-zone" aria-hidden="true" style={{ left: dock.rect.x, top: dock.rect.y, width: dock.rect.width, height: dock.rect.height }} />}
       {notice && <div className="toast" role="status">{notice}</div>}
+      {workspaceOffer && (
+        <div className="offer" role="status">
+          <span>{t("This folder has a workspace: “{name}”.", { name: workspaceOffer.name })}</span>
+          <button className="button button--primary" type="button" onClick={() => { openSavedWorkspace(workspaceOffer); setWorkspaceOffer(null); }}>{t("Open its tabs")}</button>
+          <button className="icon-button" type="button" aria-label={t("Not now")} title={t("Not now")} onClick={() => setWorkspaceOffer(null)}><X size={14} /></button>
+        </div>
+      )}
       <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true"><span key={announcement.count}>{announcement.text}</span></div>
       {update && <UpdateBanner update={update} onDismiss={() => { dismissUpdate(update.version); setUpdate(null); }} />}
     </main>

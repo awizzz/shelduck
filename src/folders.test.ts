@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { folderFromReport, isStartableFolder } from "./folders";
+import { folderFromReport, isStartableFolder, remoteFolderFromReport } from "./folders";
 
 describe("folderFromReport", () => {
   it("reads drive folders", () => {
@@ -54,5 +54,14 @@ describe("folders on Linux", () => {
     expect(isStartableFolder("home/me", false)).toBe(false);
     expect(isStartableFolder("C:\\Users", false)).toBe(false);
     expect(isStartableFolder("/a\nb", false)).toBe(false);
+  });
+});
+
+describe("remoteFolderFromReport", () => {
+  it("keeps what a server reports, and leaves local reports to folderFromReport", () => {
+    expect(remoteFolderFromReport("file://build-server/home/zoe/My%20app", "PC")).toBe("/home/zoe/My app");
+    expect(remoteFolderFromReport("file://PC/C:/Users/zoe", "PC")).toBeNull();
+    expect(remoteFolderFromReport("file:///home/zoe", "PC")).toBeNull();
+    expect(remoteFolderFromReport("not a report", "PC")).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, CaseSensitive, Regex, WholeWord, X } from "lucide-react";
+import { t } from "../i18n";
 
 export interface SearchOptions {
   caseSensitive: boolean;
@@ -42,15 +43,15 @@ export default function SearchBar({ open, query, options, result, onQueryChange,
   const status = !query
     ? ""
     : invalid
-      ? "Invalid pattern"
+      ? t("Invalid pattern")
       : !result || result.count === 0
-        ? "No results"
-        : `${result.index + 1} of ${result.count >= 1000 ? "1000+" : result.count}`;
+        ? t("No results")
+        : t("{index} of {count}", { index: result.index + 1, count: result.count >= 1000 ? "1000+" : result.count });
   const toggle = (key: keyof SearchOptions) => onOptionsChange({ ...options, [key]: !options[key] });
   const toggles: Array<{ key: keyof SearchOptions; label: string; shortcut: string; icon: ReactNode }> = [
-    { key: "caseSensitive", label: "Match case", shortcut: "Alt+C", icon: <CaseSensitive size={15} /> },
-    { key: "wholeWord", label: "Whole word", shortcut: "Alt+W", icon: <WholeWord size={15} /> },
-    { key: "regex", label: "Regular expression", shortcut: "Alt+R", icon: <Regex size={15} /> },
+    { key: "caseSensitive", label: t("Match case"), shortcut: "Alt+C", icon: <CaseSensitive size={15} /> },
+    { key: "wholeWord", label: t("Whole word"), shortcut: "Alt+W", icon: <WholeWord size={15} /> },
+    { key: "regex", label: t("Regular expression"), shortcut: "Alt+R", icon: <Regex size={15} /> },
   ];
 
   return (
@@ -58,9 +59,9 @@ export default function SearchBar({ open, query, options, result, onQueryChange,
       <input
         ref={inputRef}
         value={query}
-        placeholder="Find"
+        placeholder={t("Find")}
         spellCheck={false}
-        aria-label="Find in terminal"
+        aria-label={t("Find in terminal")}
         aria-invalid={invalid}
         onChange={(event) => onQueryChange(event.target.value)}
         onKeyDown={(event) => {
@@ -77,7 +78,7 @@ export default function SearchBar({ open, query, options, result, onQueryChange,
           else if (event.key === "Escape") onClose();
         }}
       />
-      <div className="find__toggles" role="group" aria-label="Find options">
+      <div className="find__toggles" role="group" aria-label={t("Find options")}>
         {toggles.map(({ key, label, shortcut, icon }) => (
           <button
             key={key}
@@ -93,9 +94,9 @@ export default function SearchBar({ open, query, options, result, onQueryChange,
         ))}
       </div>
       <span className="find__status" aria-live="polite">{status}</span>
-      <button type="button" onClick={onPrevious} aria-label="Previous match" title="Previous match (Shift+Enter)"><ArrowUp size={14} /></button>
-      <button type="button" onClick={onNext} aria-label="Next match" title="Next match (Enter)"><ArrowDown size={14} /></button>
-      <button type="button" onClick={onClose} aria-label="Close find" title="Close (Esc)"><X size={14} /></button>
+      <button type="button" onClick={onPrevious} aria-label={t("Previous match")} title={`${t("Previous match")} (Shift+Enter)`}><ArrowUp size={14} /></button>
+      <button type="button" onClick={onNext} aria-label={t("Next match")} title={`${t("Next match")} (Enter)`}><ArrowDown size={14} /></button>
+      <button type="button" onClick={onClose} aria-label={t("Close find")} title={`${t("Close")} (Esc)`}><X size={14} /></button>
     </div>
   );
 }
