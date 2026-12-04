@@ -200,6 +200,7 @@ fn main() {
             sync::read_sync_file,
             sync::write_sync_file,
             sync::sync_file_modified,
+            sync::settings_file_path,
             pty::attach_session,
             windows::move_tab,
             windows::window_under_cursor,
