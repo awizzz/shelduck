@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { t } from "./i18n";
 import { previewProfiles } from "./profiles";
 import type { CustomProfile, CustomProfileDraft, ProfileFieldError, SshConnection, SshDraft, TerminalProfile } from "./types";
 
@@ -96,15 +97,15 @@ export function sshCommand(ssh: SshDraft): string {
 
 function validateSshPreview(ssh: SshDraft): ProfileFieldError | null {
   const host = ssh.host.trim();
-  if (!host) return { field: "host", message: "Enter the server's name or address." };
-  if (!HOST.test(host)) return { field: "host", message: "Use a host name or an IP address, like server.example.com or 192.168.1.20." };
-  if (ssh.user.trim() && !USER.test(ssh.user.trim())) return { field: "user", message: "Use letters, digits, dots, dashes and underscores." };
-  if (ssh.port.trim() && previewPort(ssh.port) === null) return { field: "port", message: "Use a port from 1 to 65535." };
+  if (!host) return { field: "host", message: t("Enter the server's name or address.") };
+  if (!HOST.test(host)) return { field: "host", message: t("Use a host name or an IP address, like server.example.com or 192.168.1.20.") };
+  if (ssh.user.trim() && !USER.test(ssh.user.trim())) return { field: "user", message: t("Use letters, digits, dots, dashes and underscores.") };
+  if (ssh.port.trim() && previewPort(ssh.port) === null) return { field: "port", message: t("Use a port from 1 to 65535.") };
   for (const field of ["localForwards", "remoteForwards"] as const) {
     const list = forwardList(ssh[field]);
-    if (list.length > 16) return { field, message: "Use at most 16 forwards." };
+    if (list.length > 16) return { field, message: t("Use at most 16 forwards.") };
     const bad = list.find((forward) => !FORWARD.test(forward));
-    if (bad) return { field, message: `\u201c${bad}\u201d isn't a forward: use port:host:port, like 8080:localhost:80.` };
+    if (bad) return { field, message: t("\u201c{forward}\u201d isn't a forward: use port:host:port, like 8080:localhost:80.", { forward: bad }) };
   }
   return null;
 }
@@ -155,15 +156,15 @@ function fieldError(error: unknown): ProfileFieldError {
 
 /** Preview counterpart of the checks in custom.rs that need no file system. */
 function validatePreview(draft: CustomProfileDraft): ProfileFieldError | null {
-  if (!draft.name.trim()) return { field: "name", message: "Enter a name." };
-  if (draft.name.trim().length > 60) return { field: "name", message: "Use up to 60 characters, on one line." };
+  if (!draft.name.trim()) return { field: "name", message: t("Enter a name.") };
+  if (draft.name.trim().length > 60) return { field: "name", message: t("Use up to 60 characters, on one line.") };
   const badVariable = draft.environment.split("\n").map((line) => line.trim()).find((line) => line && !line.startsWith("#") && !/^[A-Za-z_]\w{0,63}\s*=/.test(line));
-  if (badVariable) return { field: "environment", message: `Write \u201c${badVariable}\u201d as NAME=value.` };
+  if (badVariable) return { field: "environment", message: t("Write \u201c{line}\u201d as NAME=value.", { line: badVariable }) };
   if (draft.kind === "ssh") {
     const problem = validateSshPreview(draft.ssh);
     if (problem) return problem;
-  } else if (!draft.executable.trim()) return { field: "executable", message: "Enter the program to run." };
-  if (!HEX_COLOR.test(draft.accent.trim())) return { field: "accent", message: "Use a color like #5b8def." };
+  } else if (!draft.executable.trim()) return { field: "executable", message: t("Enter the program to run.") };
+  if (!HEX_COLOR.test(draft.accent.trim())) return { field: "accent", message: t("Use a color like #5b8def.") };
   return null;
 }
 

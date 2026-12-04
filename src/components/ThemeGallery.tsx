@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { ArrowLeft, Check, Search } from "lucide-react";
 import { openExternal } from "../external";
+import { t } from "../i18n";
 import { themes, type TerminalTheme } from "../themes";
 import { galleryThemes, MAX_CUSTOM_THEMES, type GalleryEntry } from "../themeImport";
 import { featuredFirst, matchesQuery } from "../themeEdit";
@@ -74,19 +75,19 @@ export default function ThemeGallery({ preferences, onChange, onClose }: ThemeGa
   return (
     <div className="gallery">
       <div className="gallery__bar">
-        <button className="button" type="button" onClick={onClose}><ArrowLeft size={14} />Themes</button>
+        <button className="button" type="button" onClick={onClose}><ArrowLeft size={14} />{t("Themes")}</button>
         <label className="gallery__search">
           <Search size={14} aria-hidden="true" />
-          <input type="search" value={query} spellCheck={false} placeholder={all ? `Search ${all.length} themes` : "Search themes"} aria-label="Search themes" onChange={(event) => setQuery(event.target.value)} />
+          <input type="search" value={query} spellCheck={false} placeholder={all ? t("Search {count} themes", { count: all.length }) : t("Search themes")} aria-label={t("Search themes")} onChange={(event) => setQuery(event.target.value)} />
         </label>
-        <Segmented label="Light or dark" value={scheme} onChange={setScheme} options={[{ value: "all", label: "All" }, { value: "dark", label: "Dark" }, { value: "light", label: "Light" }]} />
+        <Segmented label={t("Light or dark")} value={scheme} onChange={setScheme} options={[{ value: "all", label: t("All") }, { value: "dark", label: t("Dark") }, { value: "light", label: t("Light") }]} />
       </div>
 
-      {failed && <p className="gallery__note">The gallery couldn't be loaded.</p>}
-      {!all && !failed && <p className="gallery__note">Loading themes…</p>}
-      {all && visible.length === 0 && <p className="gallery__note">No theme matches “{query.trim()}”.</p>}
+      {failed && <p className="gallery__note">{t("The gallery couldn't be loaded.")}</p>}
+      {!all && !failed && <p className="gallery__note">{t("Loading themes…")}</p>}
+      {all && visible.length === 0 && <p className="gallery__note">{t("No theme matches “{query}”.", { query: query.trim() })}</p>}
 
-      <div className="theme-grid" role="radiogroup" aria-label="Gallery themes">
+      <div className="theme-grid" role="radiogroup" aria-label={t("Gallery themes")}>
         {visible.slice(0, shown).map((theme) => {
           const selected = preferences.themeId === theme.id;
           return (
@@ -100,7 +101,7 @@ export default function ThemeGallery({ preferences, onChange, onClose }: ThemeGa
       {shown < visible.length && <div ref={sentinel} className="gallery__more" aria-hidden="true" />}
 
       <p className="gallery__credit">
-        From <button type="button" className="link-button" onClick={() => openExternal(SOURCE)}>iTerm2-Color-Schemes</button> by Mark Badolato and the authors of each scheme (MIT). The theme you pick stays with your themes; the others you tried go when you leave.
+        {t("From ")}<button type="button" className="link-button" onClick={() => openExternal(SOURCE)}>iTerm2-Color-Schemes</button>{t(" by Mark Badolato and the authors of each scheme (MIT). The theme you pick stays with your themes; the others you tried go when you leave.")}
       </p>
     </div>
   );

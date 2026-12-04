@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import fr from "./locales/fr";
+import app from "./locales/fr/app";
+import settings from "./locales/fr/settings";
+import terminal from "./locales/fr/terminal";
 import { plural, setLanguage, systemLanguage, t } from "./i18n";
 
 describe("the interface's language", () => {
@@ -28,12 +31,25 @@ describe("the interface's language", () => {
 
   it("writes French the French way", () => {
     // A no-break space before : and inside « », a narrow one before ? ! ;, and ’ for apostrophes.
-    const wrong = Object.values(fr).filter((french) =>
+    // Operators quoted as code (!=, ??) aren't punctuation.
+    const wrong = Object.values(fr).map((french) => french.replace(/!=|\?\?/g, "")).filter((french) =>
       / [:;?!»]/.test(french)
       || /« /.test(french)
       || /[^\u202f\u00a0 ][;?!]( |$)/.test(french)
       || /[A-Za-zÀ-ÿ]'[A-Za-zÀ-ÿ]/.test(french));
     expect(wrong).toEqual([]);
+  });
+
+  it("gives a text one translation, whichever part of the app has it", () => {
+    const seen = new Map<string, string>();
+    const differing: string[] = [];
+    for (const area of [app, settings, terminal]) {
+      for (const [english, french] of Object.entries(area)) {
+        if (seen.has(english) && seen.get(english) !== french) differing.push(english);
+        seen.set(english, french);
+      }
+    }
+    expect(differing).toEqual([]);
   });
 
   it("keeps every value a translation needs", () => {

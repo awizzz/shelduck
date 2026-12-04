@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { TerminalTheme } from "./themes";
 
 /**
@@ -125,7 +126,7 @@ function itermColor(dict: string): string | null {
 
 /** An .itermcolors file: a plist whose top-level keys name colors, each one a dict. */
 function itermScheme(text: string, name: string): TerminalTheme {
-  if (!text.includes("<plist")) throw new Error("This file has no iTerm2 colors in it.");
+  if (!text.includes("<plist")) throw new Error(t("This file has no iTerm2 colors in it."));
   const colors: Record<string, string> = {};
   for (const [, key, dict] of text.matchAll(/<key>([^<]+)<\/key>\s*<dict>([\s\S]*?)<\/dict>/g)) {
     const color = itermColor(dict!);
@@ -135,7 +136,7 @@ function itermScheme(text: string, name: string): TerminalTheme {
   const background = colors["Background Color"];
   const foreground = colors["Foreground Color"];
   if (!background || !foreground || ansi.some((color) => !color)) {
-    throw new Error("This .itermcolors file misses some of the 16 colors, the background or the text color.");
+    throw new Error(t("This .itermcolors file misses some of the 16 colors, the background or the text color."));
   }
   return makeTheme(name, background, foreground, ansi as string[], colors["Cursor Color"] ?? null);
 }
@@ -150,7 +151,7 @@ export function parseColorSchemes(text: string, fileName = "Imported scheme"): T
   try {
     json = parseJsonc(trimmed);
   } catch {
-    throw new Error("This file is neither JSON from Windows Terminal nor an iTerm2 scheme.");
+    throw new Error(t("This file is neither JSON from Windows Terminal nor an iTerm2 scheme."));
   }
   const candidates = Array.isArray(json)
     ? json
@@ -159,7 +160,7 @@ export function parseColorSchemes(text: string, fileName = "Imported scheme"): T
       : [json];
   const schemes = candidates.map(windowsTerminalScheme).filter((theme): theme is TerminalTheme => theme !== null);
   if (schemes.length === 0) {
-    throw new Error("No color scheme found: a scheme needs a background, a foreground and the 16 colors.");
+    throw new Error(t("No color scheme found: a scheme needs a background, a foreground and the 16 colors."));
   }
   return schemes;
 }

@@ -1,4 +1,5 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
+import { t } from "../i18n";
 import { Check, LayoutGrid, Pencil, Plus, X } from "lucide-react";
 import { resolveTheme, themes, type TerminalTheme } from "../themes";
 import { MAX_CUSTOM_THEMES } from "../themeImport";
@@ -84,7 +85,7 @@ export default function ThemeSection({ preferences, onChange }: ThemeSectionProp
   const current = resolveTheme(preferences.themeId, preferences.customThemes);
   return (
     <>
-      <div className="theme-grid" role="radiogroup" aria-label="Theme">
+      <div className="theme-grid" role="radiogroup" aria-label={t("Theme")}>
         {[...themes, ...preferences.customThemes].map((theme) => {
           const slot = theme.scheme === "dark" ? preferences.darkThemeId : preferences.lightThemeId;
           const selected = follow ? slot === theme.id : preferences.themeId === theme.id;
@@ -95,20 +96,20 @@ export default function ThemeSection({ preferences, onChange }: ThemeSectionProp
                 <ThemePreview theme={theme} />
                 <span className="theme-card__name">
                   {theme.name}
-                  {selected && (follow ? <span className="theme-card__mode">{theme.scheme === "dark" ? "Dark mode" : "Light mode"}</span> : <Check size={14} strokeWidth={2.2} />)}
+                  {selected && (follow ? <span className="theme-card__mode">{theme.scheme === "dark" ? t("Dark mode") : t("Light mode")}</span> : <Check size={14} strokeWidth={2.2} />)}
                 </span>
               </button>
               <div className="theme-card__actions">
-                <button type="button" aria-label={`Edit ${theme.name}`} title={custom ? "Edit" : "Edit a copy"} onClick={() => edit(theme)}><Pencil size={13} /></button>
-                {custom && <button type="button" aria-label={`Remove ${theme.name}`} title="Remove" onClick={() => remove(theme.id)}><X size={13} /></button>}
+                <button type="button" aria-label={t("Edit {name}", { name: theme.name })} title={custom ? t("Edit") : t("Edit a copy")} onClick={() => edit(theme)}><Pencil size={13} /></button>
+                {custom && <button type="button" aria-label={t("Remove {name}", { name: theme.name })} title={t("Remove")} onClick={() => remove(theme.id)}><X size={13} /></button>}
               </div>
             </div>
           );
         })}
       </div>
       <div className="button-row theme-section__actions">
-        <button className="button" type="button" onClick={() => setView({ kind: "gallery" })}><LayoutGrid size={14} />Browse 800+ themes</button>
-        <button className="button" type="button" onClick={() => edit(current, true)}><Plus size={14} />New theme from {current.name}</button>
+        <button className="button" type="button" onClick={() => setView({ kind: "gallery" })}><LayoutGrid size={14} />{t("Browse 800+ themes")}</button>
+        <button className="button" type="button" onClick={() => edit(current, true)}><Plus size={14} />{t("New theme from {name}", { name: current.name })}</button>
       </div>
     </>
   );
