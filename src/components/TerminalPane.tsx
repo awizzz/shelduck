@@ -12,7 +12,7 @@ import { SerializeAddon } from "@xterm/addon-serialize";
 import { adjacentPrompt, commandOnPromptLine, decodeCommandLine, joinLines } from "../commandMarks";
 import { ClipboardCheck, Copy, FileText, Lock, RotateCcw, X } from "lucide-react";
 import { openExternal } from "../external";
-import { folderFromReport } from "../folders";
+import { folderFromReport, remoteFolderFromReport } from "../folders";
 import { openPath, registerFileLinks } from "../fileLinks";
 import { registerPane, type FoundLine } from "../paneRegistry";
 import { windowsBuild } from "../platform";
@@ -244,6 +244,8 @@ export default function TerminalPane({
   const callbacksRef = useRef({ onFontSizeDelta, onPaneZoom, onTitleChange, onActivity, onOutput, onSearchResult, onContextMenu, onCommandFinished, onNotify, onFolderChange, onInput, onNotice, onReady, onProgress, onLog, onRecord, onHighlight });
   /** The shell's folder, from its OSC 7 reports; relative paths in its output start there. */
   const folderRef = useRef(startIn);
+  /** The folder a shell on a server last reported, over SSH. */
+  const remoteFolderRef = useRef<string | null>(null);
   const [connectionState, setConnectionState] = useState<ConnectionState>("starting");
   const [exitCode, setExitCode] = useState<number | null>(null);
   /** Seconds before a dropped SSH connection starts again, while it counts down. */
@@ -607,6 +609,7 @@ export default function TerminalPane({
         folderRef.current = folder;
         callbacksRef.current.onFolderChange(folder);
       }
+      remoteFolderRef.current = remoteFolderFromReport(data) ?? remoteFolderRef.current;
       return true;
     });
     const searchDisposable = search.onDidChangeResults(({ resultIndex, resultCount }) => {
@@ -969,6 +972,7 @@ export default function TerminalPane({
     const unregister = registerPane(paneId, {
       markMode: startMarking,
       fullScreen: () => terminal.buffer.active.type === "alternate",
+      remoteFolder: () => remoteFolderRef.current ?? undefined,
       screen: () => screenRef.current(),
       startLog: (name: string) => void startLogging(name),
       stopLog: stopLogging,

@@ -1,3 +1,4 @@
+import { openPath } from "./fileLinks";
 import { language, plural, setLanguage, t } from "./i18n";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -10,6 +11,8 @@ import RecordingPlayer from "./components/RecordingPlayer";
 import { parseCast } from "./recording";
 import { clearHistory, historyGroup, loadHistory, rememberCommand, withShellHistory, type HistoryEntry } from "./history";
 import { arrangeTabs, joinGroup, leaveGroup, newGroup, ungroup, updateGroup } from "./tabGroups";
+import { differs, readSettingsFile, settingsFileText } from "./settingsFile";
+import { workspaceFor } from "./workspaceFinder";
 import { finishedMessage, notify, spokenMessage } from "./notify";
 import UpdateBanner from "./components/UpdateBanner";
 import { automaticCheckDue, checkForUpdate, dismiss as dismissUpdate, isDismissed, markChecked, type UpdateInfo } from "./updates";
@@ -114,7 +117,7 @@ type OpenMenu =
   | { kind: "terminal"; x: number; y: number };
 
 /** A question before an action; `input` asks for a value (a name) first. */
-type Confirmation = { title: string; body: string; action: string; inputs?: { label: string; value: string; maxLength?: number }[]; run: (values: string[]) => void };
+type Confirmation = { title: string; body: string; action: string; inputs?: { label: string; value: string; maxLength?: number }[]; run: (values: string[]) => void; alternative?: { action: string; run: () => void } };
 
 function makePane(profile: TerminalProfile, cwd?: string): TerminalPaneModel {
   return { id: crypto.randomUUID(), profile, cwd };
@@ -584,12 +587,36 @@ export default function App() {
     let unlisten: (() => void) | undefined;
     let disposed = false;
     void getCurrentWindow().onDragDropEvent((event) => {
-      if (event.payload.type === "drop" && event.payload.paths.length) {
-        window.dispatchEvent(new CustomEvent("shelduck:insert-paths", { detail: event.payload.paths }));
-      }
+      if (event.payload.type === "drop" && event.payload.paths.length) dropFilesRef.current(event.payload.paths);
     }).then((dispose) => { if (disposed) dispose(); else unlisten = dispose; });
     return () => { disposed = true; unlisten?.(); };
   }, [nativeHost]);
+
+  /** Files dropped on the window: their paths typed in the pane in front, or, on an SSH pane, copied to the server if asked. */
+  const dropFilesRef = useRef<(paths: string[]) => void>(() => undefined);
+  dropFilesRef.current = (paths) => {
+    const insert = () => window.dispatchEvent(new CustomEvent("shelduck:insert-paths", { detail: paths }));
+    const tab = tabsRef.current.find((candidate) => candidate.id === activeTabIdRef.current);
+    const pane = tab?.panes.find((candidate) => candidate.id === tab.activePaneId);
+    if (!pane || pane.profile.kind !== "ssh" || pane.readOnly || pane.playback) return insert();
+    const server = pane.profile.name;
+    const folder = getPane(pane.id)?.remoteFolder();
+    setConfirmation({
+      title: plural(paths.length, "Copy {count} file to {server}?", "Copy {count} files to {server}?", { server }),
+      body: folder
+        ? t("They go to {folder}, the folder the shell is in, with scp and the connection's key.", { folder })
+        : t("They go to your home folder on the server, with scp and the connection's key."),
+      action: t("Copy to the server"),
+      // Once the dialog is gone, so the pane has the focus again and takes the text.
+      alternative: { action: t("Type their paths"), run: () => window.setTimeout(insert, 50) },
+      run: () => {
+        setNotice(t("Copying to {server}…", { server }));
+        invoke("upload_files", { profileId: pane.profile.id, files: paths, folder: folder ?? null })
+          .then(() => setNotice(plural(paths.length, "Copied {count} file to {server}", "Copied {count} files to {server}", { server })))
+          .catch((error: unknown) => setNotice(t(String(error))));
+      },
+    });
+  };
 
   const resolveProfile = useCallback((profileId?: string) => pickProfile(profiles, profileId ?? preferences.defaultProfileId), [preferences.defaultProfileId, profiles]);
 
@@ -649,7 +676,31 @@ export default function App() {
   }, [changeWorkspaces, workspaces]);
 
   /** Opens a workspace's tabs next to the ones already open. */
+  // Workspaces that find you: a shell going into a workspace's folder offers to open it,
+  // once a run. Panes coming back in their folder don't count: they didn't go anywhere.
+  const workspacesRef = useRef(workspaces);
+  workspacesRef.current = workspaces;
+  const homeRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (nativeHost) void invoke<string | null>("home_folder").then((home) => { homeRef.current = home ?? undefined; }).catch(() => undefined);
+  }, [nativeHost]);
+  const offeredRef = useRef(new Set<string>());
+  const [workspaceOffer, setWorkspaceOffer] = useState<Workspace | null>(null);
+  const offerWorkspace = useCallback((cwd: string, previous: string | undefined) => {
+    const found = workspaceFor(cwd, workspacesRef.current, homeRef.current);
+    if (!found || offeredRef.current.has(found.id)) return;
+    if (previous && workspaceFor(previous, workspacesRef.current, homeRef.current)?.id === found.id) return;
+    offeredRef.current.add(found.id);
+    setWorkspaceOffer(found);
+  }, []);
+  useEffect(() => {
+    if (!workspaceOffer) return;
+    const timer = window.setTimeout(() => setWorkspaceOffer(null), 15_000);
+    return () => window.clearTimeout(timer);
+  }, [workspaceOffer]);
+
   const openSavedWorkspace = useCallback((workspace: Workspace) => {
+    offeredRef.current.add(workspace.id);
     const opened = openWorkspace(workspace, profiles);
     if (!opened) {
       setNotice(t("“{name}” couldn't be opened", { name: workspace.name }));
@@ -956,6 +1007,62 @@ export default function App() {
     const timer = window.setTimeout(() => void writeSettings(path, preferences), 1500);
     return () => window.clearTimeout(timer);
   }, [preferences, syncsSettings, writeSettings]);
+  // The settings as a JSON file (settingsFile.ts), kept in step with this window both ways.
+  // While the file has a mistake, it's left alone and the settings in use stay.
+  const settingsFileRef = useRef<{ path: string; modified: number; text: string; broken: boolean } | null>(null);
+  const [settingsFile, setSettingsFile] = useState<{ path: string; problem: string | null } | null>(null);
+  const readSettingsFileNow = useCallback(async () => {
+    const known = settingsFileRef.current;
+    if (!known) return;
+    const file = await invoke<{ contents: string; modified: number } | null>("read_sync_file", { path: known.path }).catch(() => null);
+    if (!file) {
+      const text = settingsFileText(preferencesRef.current);
+      const modified = await invoke<number>("write_sync_file", { path: known.path, contents: text }).catch(() => 0);
+      settingsFileRef.current = { ...known, modified, text, broken: false };
+      return;
+    }
+    const read = readSettingsFile(file.contents, preferencesRef.current);
+    settingsFileRef.current = { ...known, modified: file.modified, text: file.contents, broken: "error" in read };
+    setSettingsFile({ path: known.path, problem: "error" in read ? read.error : null });
+    if ("preferences" in read && differs(read.preferences, preferencesRef.current)) setPreferences(read.preferences);
+  }, []);
+  useEffect(() => {
+    if (!syncsSettings) return;
+    let stopped = false;
+    let timer = 0;
+    void invoke<string | null>("settings_file_path").then((path) => {
+      if (!path || stopped) return;
+      settingsFileRef.current = { path, modified: 0, text: "", broken: false };
+      setSettingsFile({ path, problem: null });
+      void readSettingsFileNow();
+      timer = window.setInterval(() => {
+        void invoke<number | null>("sync_file_modified", { path }).then((modified) => {
+          if (modified && modified !== settingsFileRef.current?.modified) void readSettingsFileNow();
+        }).catch(() => undefined);
+      }, 2_000);
+    }).catch(() => undefined);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [readSettingsFileNow, syncsSettings]);
+  useEffect(() => {
+    const known = settingsFileRef.current;
+    if (!known || known.broken || !known.modified) return;
+    const text = settingsFileText(preferences);
+    if (text === known.text) return;
+    const timer = window.setTimeout(() => {
+      void invoke<number>("write_sync_file", { path: known.path, contents: text }).then((modified) => {
+        settingsFileRef.current = { ...known, modified, text };
+      }).catch(() => undefined);
+    }, 1_000);
+    return () => window.clearTimeout(timer);
+  }, [preferences]);
+  const openSettingsFile = useCallback(() => {
+    const path = settingsFileRef.current?.path;
+    if (path) openPath(path, undefined, undefined, preferencesRef.current).catch((error: unknown) => setNotice(String(error)));
+  }, []);
+
   const chooseSyncFile = useCallback(async () => {
     const path = await invoke<string | null>("choose_sync_file").catch(() => null);
     if (!path) return;
@@ -1195,6 +1302,8 @@ export default function App() {
 
   const [recentFolders, setRecentFolders] = useState(loadRecentFolders);
   const setPaneFolder = useCallback((tabId: string, paneId: string, cwd: string) => {
+    const previous = tabsRef.current.find((tab) => tab.id === tabId)?.panes.find((pane) => pane.id === paneId)?.cwd;
+    if (previous !== cwd) offerWorkspace(cwd, previous);
     setTabs((current) => current.map((tab) => tab.id !== tabId || !tab.panes.some((pane) => pane.id === paneId && pane.cwd !== cwd)
       ? tab
       : { ...tab, panes: tab.panes.map((pane) => pane.id === paneId ? { ...pane, cwd } : pane) }));
@@ -1203,7 +1312,7 @@ export default function App() {
       if (next[0] !== current[0] || next.length !== current.length) saveRecentFolders(next);
       return next;
     });
-  }, []);
+  }, [offerWorkspace]);
 
   /** Saves what the pane in front shows, or its last command's output, to a file. */
   /** Saves the pane in front to a file: all it shows, its last command's output, or all of it as a web page with its colors. */
@@ -1756,6 +1865,7 @@ export default function App() {
       { id: "save-html", group: t("Terminal"), label: t("Save output as a web page…"), icon: <FileCode size={15} />, keywords: "export html colors report", run: () => saveOutput("html") },
       { id: "log-output", group: t("Terminal"), label: logging.has(activePane?.id ?? "") ? t("Stop logging") : t("Log output to a file…"), icon: <ScrollText size={15} />, keywords: "transcript script session text", run: toggleLog },
       { id: "record-pane", group: t("Terminal"), label: recording.has(activePane?.id ?? "") ? t("Stop recording") : t("Record pane…"), icon: <Video size={15} />, keywords: "asciinema cast demo video capture", run: toggleRecording },
+      ...(settingsFile ? [{ id: "settings-file", group: t("Settings"), label: t("Open the settings file"), icon: <FileCode size={15} />, keywords: "json edit text settings.json", run: openSettingsFile }] : []),
       { id: "search-history", group: t("Terminal"), label: t("Search command history"), icon: <History size={15} />, keywords: "previous commands run again recent", shortcut: keys.searchHistory, run: openHistory },
       { id: "play-recording", group: t("Terminal"), label: t("Play a recording…"), icon: <Play size={15} />, keywords: "asciinema cast replay open", run: () => recordingInputRef.current?.click() },
       { id: "save-last-output", group: t("Terminal"), label: t("Save last command output to a file…"), icon: <FileDown size={15} />, keywords: "export log result", run: () => saveOutput("last") },
@@ -1774,7 +1884,7 @@ export default function App() {
       { id: "keyboard", group: t("App"), label: t("Keyboard shortcuts"), icon: <Keyboard size={15} />, keywords: "keybindings", run: () => openSettings("keyboard") },
       { id: "profiles", group: t("App"), label: t("Profile settings"), icon: <Monitor size={15} />, keywords: "shells wsl ssh custom default", run: () => openSettings("profiles") },
     ];
-  }, [preferences.language, activePane?.id, activeTab, adjustFontSize, closeActivePane, closeTab, copyLastOutput, cycleTab, duplicateTab, shiftActiveTab, groupTab, jumpToCommand, keys, openAsAdmin, openNewTab, openSavedWorkspace, openSearch, saveTabsAsWorkspace, workspaces, openSettings, preferences.customThemes, preferences.tabDensity, profiles, removeTabs, resolveProfile, setTabColor, splitActive, toggleBroadcast, togglePaneZoom, watchTab, runSavedCommand, preferences.savedCommands, saveOutput, recentFolders, logging, recording, toggleRecording, openHistory, toggleLog, togglePin, movePaneToNewTab, evenOutPanes, swapActivePane, broadcastAll, toggleBroadcastAll, openPaneFolder, toggleReadOnly, reopenClosedTab, zoomPane]);
+  }, [preferences.language, settingsFile, openSettingsFile, activePane?.id, activeTab, adjustFontSize, closeActivePane, closeTab, copyLastOutput, cycleTab, duplicateTab, shiftActiveTab, groupTab, jumpToCommand, keys, openAsAdmin, openNewTab, openSavedWorkspace, openSearch, saveTabsAsWorkspace, workspaces, openSettings, preferences.customThemes, preferences.tabDensity, profiles, removeTabs, resolveProfile, setTabColor, splitActive, toggleBroadcast, togglePaneZoom, watchTab, runSavedCommand, preferences.savedCommands, saveOutput, recentFolders, logging, recording, toggleRecording, openHistory, toggleLog, togglePin, movePaneToNewTab, evenOutPanes, swapActivePane, broadcastAll, toggleBroadcastAll, openPaneFolder, toggleReadOnly, reopenClosedTab, zoomPane]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -2209,6 +2319,7 @@ export default function App() {
           workspaces={workspaces}
           quickTerminalProblem={quickTerminalProblem}
           sync={syncsSettings ? { problem: syncProblem, choose: () => void chooseSyncFile() } : undefined}
+          settingsFile={settingsFile ? { ...settingsFile, open: openSettingsFile } : undefined}
           onWorkspacesChange={changeWorkspaces}
           administrator={isAdministrator}
         />
@@ -2249,6 +2360,9 @@ export default function App() {
               ))}
               <div className="dialog__actions">
                 <button className="button" type="button" onClick={() => setConfirmation(null)}>{t("Cancel")}</button>
+                {confirmation.alternative && (
+                  <button className="button" type="button" onClick={() => { const { run } = confirmation.alternative!; setConfirmation(null); run(); }}>{confirmation.alternative.action}</button>
+                )}
                 <button className="button button--primary" type="submit" autoFocus={!confirmation.inputs?.length}>{confirmation.action}</button>
               </div>
             </form>
@@ -2258,6 +2372,13 @@ export default function App() {
 
       {dock && <div className="dock-zone" aria-hidden="true" style={{ left: dock.rect.x, top: dock.rect.y, width: dock.rect.width, height: dock.rect.height }} />}
       {notice && <div className="toast" role="status">{notice}</div>}
+      {workspaceOffer && (
+        <div className="offer" role="status">
+          <span>{t("This folder has a workspace: “{name}”.", { name: workspaceOffer.name })}</span>
+          <button className="button button--primary" type="button" onClick={() => { openSavedWorkspace(workspaceOffer); setWorkspaceOffer(null); }}>{t("Open its tabs")}</button>
+          <button className="icon-button" type="button" aria-label={t("Not now")} title={t("Not now")} onClick={() => setWorkspaceOffer(null)}><X size={14} /></button>
+        </div>
+      )}
       <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true"><span key={announcement.count}>{announcement.text}</span></div>
       {update && <UpdateBanner update={update} onDismiss={() => { dismissUpdate(update.version); setUpdate(null); }} />}
     </main>

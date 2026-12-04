@@ -203,6 +203,7 @@ fn main() {
             sync::sync_file_modified,
             sync::settings_file_path,
             upload::upload_files,
+            profiles::home_folder,
             pty::attach_session,
             windows::move_tab,
             windows::window_under_cursor,

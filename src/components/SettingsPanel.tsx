@@ -61,6 +61,8 @@ interface SettingsPanelProps {
   quickTerminalProblem?: string | null;
   /** Settings sync, in the window that runs it (the main one). */
   sync?: { problem: string | null; choose: () => void };
+  /** The settings as JSON: where the file is, what's wrong with it, and a way to open it. */
+  settingsFile?: { path: string; problem: string | null; open: () => void };
   /** The background image the window draws, and the theme it draws it under. */
   backdrop?: { url: string; theme: TerminalTheme };
 }
@@ -669,7 +671,7 @@ function CustomProfilesGroup({ profiles, defaultProfileId, onDefaultRemoved, onP
   );
 }
 
-export default function SettingsPanel({ open, initialPage, profiles, preferences, onChange, onClose, onReset, onClearSession, onClearHistory, onProfilesChanged, launchers, defaultTerminal, onDefaultTerminalChange, administrator = false, workspaces, onWorkspacesChange, quickTerminalProblem = null, sync, backdrop }: SettingsPanelProps) {
+export default function SettingsPanel({ open, initialPage, profiles, preferences, onChange, onClose, onReset, onClearSession, onClearHistory, onProfilesChanged, launchers, defaultTerminal, onDefaultTerminalChange, administrator = false, workspaces, onWorkspacesChange, quickTerminalProblem = null, sync, settingsFile, backdrop }: SettingsPanelProps) {
   const [page, setPage] = useState<SettingsPage>("appearance");
   const [query, setQuery] = useState("");
   const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
@@ -1145,7 +1147,7 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                   <Row label={t("Quick terminal")} description={t("A shortcut drops a terminal down from the top of the screen, over whatever you're doing, and the same shortcut puts it away. It has tabs of its own and works while Shelduck is open.")}>
                     <Switch label={t("Quick terminal")} checked={preferences.quickTerminal} disabled={administrator} onChange={(value) => patch("quickTerminal", value)} />
                   </Row>
-                  <Row label={t("Shortcut")} description={quickTerminalProblem ?? (isWindows ? t("Works whatever app is in front.") : t("Works whatever app is in front. On Wayland your desktop asks you to confirm it once, and you change it later in its own shortcut settings."))} error={quickTerminalProblem !== null && preferences.quickTerminal}>
+                  <Row label={t("Shortcut")} description={quickTerminalProblem ? t(quickTerminalProblem) : (isWindows ? t("Works whatever app is in front.") : t("Works whatever app is in front. On Wayland your desktop asks you to confirm it once, and you change it later in its own shortcut settings."))} error={quickTerminalProblem !== null && preferences.quickTerminal}>
                     <GlobalShortcutRecorder value={preferences.quickTerminalShortcut} disabled={administrator || !preferences.quickTerminal} onChange={(value) => patch("quickTerminalShortcut", value)} />
                   </Row>
                   <Row label={t("Height")}>
@@ -1246,6 +1248,13 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                     </Fragment>
                   ))}
                 </Group>
+                {settingsFile && (
+                  <Group title={t("Edit as text")} description={t("Every setting, as JSON. What you save there applies within two seconds, and what you change here is written there. While the file has a mistake, it's left as it is.")}>
+                    <Row label="settings.json" description={settingsFile.problem ?? settingsFile.path} error={Boolean(settingsFile.problem)}>
+                      <button className="button" type="button" onClick={settingsFile.open}>{t("Open")}</button>
+                    </Row>
+                  </Group>
+                )}
                 <Group title={t("Sync settings")} description={isWindows
                   ? t("Keep one settings file in OneDrive, Dropbox or a Git repository, and every PC that uses it gets the same themes, fonts, shortcuts and saved commands. Explorer and PATH entries, the starting folder, what opens files and the background image stay on each PC.")
                   : t("Keep one settings file in Nextcloud, Dropbox or a Git repository, and every computer that uses it, Windows PCs included, gets the same themes, fonts, shortcuts and saved commands. The starting folder, what opens files and the background image stay on each computer.")}>

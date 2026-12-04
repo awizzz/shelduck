@@ -44,6 +44,8 @@ export interface PaneHandle {
   undoDetach: () => void;
   /** Whether a full-screen program (vim, htop, mc) has the screen. It keeps keys like F2. */
   fullScreen: () => boolean;
+  /** The folder a shell on a server last reported, for files dropped on an SSH pane. */
+  remoteFolder: () => string | undefined;
   /** Selecting with the keyboard: arrows, Shift to extend, Enter to copy. */
   markMode: () => void;
   /** Asks where, then writes what the pane prints there as plain text until stopped. */

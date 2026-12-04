@@ -492,6 +492,12 @@ pub fn resolve_profile(
     Ok(profile)
 }
 
+/// The user's home folder, for the page: a workspace saved there would match everywhere.
+#[tauri::command]
+pub fn home_folder() -> Option<String> {
+    home_directory().map(|path| path.display().to_string())
+}
+
 pub fn home_directory() -> Option<PathBuf> {
     env::var_os("USERPROFILE")
         .or_else(|| env::var_os("HOME"))

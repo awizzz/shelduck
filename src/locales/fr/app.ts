@@ -337,6 +337,23 @@ const app: Record<string, string> = {
   "Play from the start": "Lire depuis le début",
   "Playback speed": "Vitesse de lecture",
   "Speed {speed}×, change to {next}×": "Vitesse {speed}×, passer à {next}×",
+
+  "Copy {count} file to {server}?": "Copier {count} fichier sur {server} ?",
+  "Copy {count} files to {server}?": "Copier {count} fichiers sur {server} ?",
+  "They go to {folder}, the folder the shell is in, with scp and the connection's key.": "Ils vont dans {folder}, le dossier où se trouve le shell, par scp avec la clé de la connexion.",
+  "They go to your home folder on the server, with scp and the connection's key.": "Ils vont dans votre dossier personnel sur le serveur, par scp avec la clé de la connexion.",
+  "Copy to the server": "Copier sur le serveur",
+  "Type their paths": "Taper leurs chemins",
+  "Copying to {server}…": "Copie vers {server}…",
+  "Copied {count} file to {server}": "{count} fichier copié sur {server}",
+  "Copied {count} files to {server}": "{count} fichiers copiés sur {server}",
+  "The server wants a password. Uploads need a key, or an ssh agent that has one.": "Le serveur demande un mot de passe. L’envoi a besoin d’une clé, ou d’un agent ssh qui en a une.",
+  "This pane isn't connected to a server.": "Ce volet n’est connecté à aucun serveur.",
+  "scp failed.": "scp a échoué.",
+  "Open the settings file": "Ouvrir le fichier de paramètres",
+  "This folder has a workspace: “{name}”.": "Ce dossier a un espace de travail : « {name} ».",
+  "Open its tabs": "Ouvrir ses onglets",
+  "Not now": "Pas maintenant",
 };
 
 export default app;

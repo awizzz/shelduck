@@ -22,6 +22,19 @@ export function isStartableFolder(value: unknown, windows = isWindows): value is
  * tab can open in. On Linux and macOS only this machine's folders count, not a server's
  * seen through SSH.
  */
+/** The folder a shell on another machine (over SSH) reports, or null for a local report. */
+export function remoteFolderFromReport(report: string, host = hostName): string | null {
+  const match = /^file:\/\/([^/]*)(\/[^\r\n]*)$/.exec(report.trim());
+  if (!match) return null;
+  const reporter = match[1]!.toLowerCase();
+  if (reporter === "" || reporter === "localhost" || reporter === host.toLowerCase()) return null;
+  try {
+    return decodeURIComponent(match[2]!);
+  } catch {
+    return null;
+  }
+}
+
 export function folderFromReport(report: string, windows = isWindows, host = hostName): string | null {
   const match = /^file:\/\/([^/]*)(\/.*)$/.exec(report.trim());
   if (!match) return null;
