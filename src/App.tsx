@@ -8,7 +8,7 @@ import TerminalPane, { type FinishedCommand } from "./components/TerminalPane";
 import RecordingPlayer from "./components/RecordingPlayer";
 import { parseCast } from "./recording";
 import { clearHistory, historyGroup, loadHistory, rememberCommand, withShellHistory, type HistoryEntry } from "./history";
-import { finishedMessage, notify } from "./notify";
+import { finishedMessage, notify, spokenMessage } from "./notify";
 import UpdateBanner from "./components/UpdateBanner";
 import { automaticCheckDue, checkForUpdate, dismiss as dismissUpdate, isDismissed, markChecked, type UpdateInfo } from "./updates";
 import SearchBar from "./components/SearchBar";
@@ -234,6 +234,8 @@ export default function App() {
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [closing, setClosing] = useState<ReadonlySet<string>>(() => new Set());
   const [notice, setNotice] = useState<string | null>(null);
+  /** Read out by screen readers, and by nothing else. The count makes a repeat a new message. */
+  const [announcement, setAnnouncement] = useState<{ text: string; count: number }>({ text: "", count: 0 });
   // OSC 9;4 progress by tab, the latest report last.
   const [progress, setProgress] = useState<ReadonlyMap<string, Progress>>(() => new Map());
   const [renamingTabId, setRenamingTabId] = useState<string | null>(null);
@@ -505,9 +507,14 @@ export default function App() {
   const tabUnseen = useCallback((tabId: string) => document.hidden || !document.hasFocus() || tabId !== activeTabIdRef.current, []);
 
   const commandFinished = useCallback((tabId: string, command: FinishedCommand, pane?: TerminalPaneModel) => {
-    const { notifyLongCommands, longCommandSeconds, keepHistory } = preferencesRef.current;
+    const { notifyLongCommands, longCommandSeconds, keepHistory, announceCommands } = preferencesRef.current;
     if (keepHistory && command.line && !pane?.readOnly) {
       rememberCommand({ command: command.line, at: Date.now(), cwd: pane?.cwd, shell: pane?.profile.name, code: command.code });
+    }
+    if (announceCommands) {
+      const finishedIn = tabsRef.current.find((candidate) => candidate.id === tabId);
+      const spoken = spokenMessage(command, finishedIn ? tabTitle(finishedIn) : "Shelduck");
+      if (spoken) setAnnouncement((current) => ({ text: spoken, count: current.count + 1 }));
     }
     if (!notifyLongCommands || command.seconds < longCommandSeconds || !tabUnseen(tabId)) return;
     const tab = tabsRef.current.find((candidate) => candidate.id === tabId);
@@ -2162,6 +2169,7 @@ export default function App() {
 
       {dock && <div className="dock-zone" aria-hidden="true" style={{ left: dock.rect.x, top: dock.rect.y, width: dock.rect.width, height: dock.rect.height }} />}
       {notice && <div className="toast" role="status">{notice}</div>}
+      <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true"><span key={announcement.count}>{announcement.text}</span></div>
       {update && <UpdateBanner update={update} onDismiss={() => { dismissUpdate(update.version); setUpdate(null); }} />}
     </main>
   );

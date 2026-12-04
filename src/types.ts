@@ -182,6 +182,8 @@ export interface AppearancePreferences {
   restoreSession: boolean;
   /** Commands run in any pane are kept for the palette's history. */
   keepHistory: boolean;
+  /** A screen reader hears when a long command finishes, or any command fails. */
+  announceCommands: boolean;
   /** Restored panes show what they last printed. */
   restoreScreens: boolean;
   /** An SSH connection that drops (ssh exits with 255) starts again after a countdown. */

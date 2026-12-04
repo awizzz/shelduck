@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commandMarkdown, finishedMessage, formatDuration, formatElapsed } from "./notify";
+import { commandMarkdown, finishedMessage, formatDuration, formatElapsed, spokenDuration, spokenMessage } from "./notify";
 
 describe("notifications", () => {
   it("formats durations", () => {
@@ -26,5 +26,22 @@ describe("command blocks", () => {
   it("copy as Markdown, fenced past the output's own backticks", () => {
     expect(commandMarkdown("git status", "On branch main\n\n")).toBe("```console\n$ git status\nOn branch main\n```\n");
     expect(commandMarkdown("cat README.md", "```sh\nls\n```")).toBe("````console\n$ cat README.md\n```sh\nls\n```\n````\n");
+  });
+});
+
+describe("spokenMessage", () => {
+  const finished = (seconds: number, code: number | null, line = "npm test") => ({ command: "npm", line, code, seconds });
+
+  it("says when a long command ends, or any command fails", () => {
+    expect(spokenMessage(finished(1, 0), "Logs")).toBeNull();
+    expect(spokenMessage(finished(65, 0), "Logs")).toBe("npm test finished in 1 minute 5 seconds, in Logs.");
+    expect(spokenMessage(finished(0.2, 2), "Logs")).toBe("npm test failed, exit code 2, in Logs.");
+    expect(spokenMessage({ command: "make", code: null, seconds: 4 }, "Build")).toBe("make finished in 4 seconds, in Build.");
+  });
+
+  it("reads durations out", () => {
+    expect(spokenDuration(3)).toBe("3 seconds");
+    expect(spokenDuration(3600 + 120 + 9)).toBe("1 hour 2 minutes");
+    expect(spokenDuration(0.4)).toBe("0 seconds");
   });
 });

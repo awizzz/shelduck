@@ -35,6 +35,27 @@ export function finishedMessage(finished: FinishedCommand, tabTitle: string): { 
   return { title, body: details.join(" · ") };
 }
 
+/** Commands shorter than this are only announced when they fail. */
+export const ANNOUNCED_AFTER_SECONDS = 3;
+
+/** What a screen reader says when a command ends, or nothing for a quick one that worked. */
+export function spokenMessage(finished: FinishedCommand, tabTitle: string): string | null {
+  const failed = finished.code !== null && finished.code !== 0;
+  if (!failed && finished.seconds < ANNOUNCED_AFTER_SECONDS) return null;
+  const command = (finished.line ?? finished.command).trim() || "The command";
+  return failed
+    ? `${command} failed, exit code ${finished.code}, in ${tabTitle}.`
+    : `${command} finished in ${spokenDuration(finished.seconds)}, in ${tabTitle}.`;
+}
+
+/** "1 minute 5 seconds", for a voice rather than a label. */
+export function spokenDuration(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const units: Array<[number, string]> = [[Math.floor(total / 3600), "hour"], [Math.floor(total / 60) % 60, "minute"], [total % 60, "second"]];
+  const said = units.filter(([count]) => count > 0).slice(0, 2).map(([count, unit]) => `${count} ${unit}${count === 1 ? "" : "s"}`);
+  return said.join(" ") || "0 seconds";
+}
+
 let permission: Promise<boolean> | undefined;
 
 /** Shows a Windows notification. Outside the desktop app it does nothing. */

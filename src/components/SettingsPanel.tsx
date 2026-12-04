@@ -988,6 +988,9 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                   <Row label="Screen reader support" description={`${isWindows ? "Narrator, NVDA and JAWS" : "Orca and other screen readers"} can read the output and follow the cursor. Uses a little more memory and time per line.`}>
                     <Switch label="Screen reader support" checked={preferences.screenReaderMode} onChange={(value) => patch("screenReaderMode", value)} />
                   </Row>
+                  <Row label="Say when commands finish" description="A screen reader hears when a command that ran 3 seconds or more ends, and when any command fails, whatever tab it's in.">
+                    <Switch label="Say when commands finish" checked={preferences.announceCommands} onChange={(value) => patch("announceCommands", value)} />
+                  </Row>
                   {isWindows && (
                     <Row label="Follow Windows contrast themes" description="When a contrast theme is on in Windows, terminals use High Contrast Dark or Light, whatever their own theme.">
                       <Switch label="Follow Windows contrast themes" checked={preferences.followContrastThemes} onChange={(value) => patch("followContrastThemes", value)} />
