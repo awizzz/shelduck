@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjacentPrompt, joinLines, commandOnPromptLine } from "./commandMarks";
+import { adjacentPrompt, commandOnPromptLine, decodeCommandLine, joinLines } from "./commandMarks";
 
 describe("adjacentPrompt", () => {
   const prompts = [0, 12, 30, 47];
@@ -40,5 +40,13 @@ describe("commandOnPromptLine", () => {
     expect(commandOnPromptLine("me@pc:~/app$ make build")).toBe("make build");
     expect(commandOnPromptLine("$ ls -la")).toBe("ls -la");
     expect(commandOnPromptLine("❯ ")).toBe("");
+  });
+});
+
+describe("decodeCommandLine", () => {
+  it("reads what the shells escape", () => {
+    expect(decodeCommandLine("echo \"a\\x3bb\" \\\\\\\\ x\\x0als")).toBe("echo \"a;b\" \\\\ x\nls");
+    expect(decodeCommandLine("git commit -m \"wip\"")).toBe("git commit -m \"wip\"");
+    expect(decodeCommandLine("C:\\\\Users")).toBe("C:\\Users");
   });
 });

@@ -45,7 +45,9 @@ if (-not $global:__ShelduckShell) {
                 $line = & $shell.ReadLine
                 if ($shell.Marks -and -not [string]::IsNullOrWhiteSpace($line)) {
                     $shell.Running = $true
-                    [Console]::Write("$([char]27)]133;C$([char]7)")
+                    # The line as typed (OSC 633;E), with what would end or split the sequence escaped.
+                    $typed = $line.Replace('\', '\\').Replace(';', '\x3b').Replace("`n", '\x0a').Replace("`r", '\x0d').Replace([string][char]7, '\x07').Replace([string][char]27, '\x1b')
+                    [Console]::Write("$([char]27)]633;E;$typed$([char]7)$([char]27)]133;C$([char]7)")
                 }
                 $line
             }

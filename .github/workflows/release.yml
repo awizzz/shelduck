@@ -119,6 +119,9 @@ jobs:
             Copy-Item $app (Join-Path $portable 'Shelduck.exe')
             Copy-Item $sidecar (Join-Path $portable 'shelduck-sh.exe')
             Copy-Item README.md, LICENSE $portable
+            # A data folder makes the copy portable: everything it writes goes there.
+            New-Item -ItemType Directory -Force (Join-Path $portable 'data') | Out-Null
+            Copy-Item scripts/portable-data.txt (Join-Path $portable 'data/README.txt')
             Compress-Archive -Path "$portable/*" -DestinationPath "$portable.zip" -CompressionLevel Optimal
             Remove-Item -Recurse $portable
             return "$portable.zip"

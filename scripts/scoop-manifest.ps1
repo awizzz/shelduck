@@ -31,6 +31,8 @@ $manifest = [ordered]@{
     # was the command before 3.0.
     bin          = @(@('Shelduck.exe', 'shelduck'), @('Shelduck.exe', 'nebula-terminal'), 'shelduck-sh.exe')
     shortcuts    = @(, @('Shelduck.exe', 'Shelduck'))
+    # The portable copy's settings, kept across updates.
+    persist      = 'data'
 }
 
 if ($Arm64Zip) {

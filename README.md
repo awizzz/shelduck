@@ -25,13 +25,13 @@ Download the latest installer from [Releases](https://github.com/awizzz/shelduck
 
 - `Shelduck_<version>_x64-setup.exe`: per-user installer (recommended)
 - `Shelduck_<version>_x64_en-US.msi`: MSI for managed machines
-- `Shelduck-<version>-windows-x64-portable.zip`: no installation, just unzip and run
+- `Shelduck-<version>-windows-x64-portable.zip`: no installation, just unzip and run. Settings, tabs and history stay in its `data` folder, so it can live on a USB stick; the first start copies the settings of an installed Shelduck
 - `Shelduck_<version>_arm64-setup.exe` and `Shelduck-<version>-windows-arm64-portable.zip`: the same for Windows on Arm (Snapdragon laptops, Surface Pro X)
 
 Releases are not code-signed yet, so Windows SmartScreen may warn you the first time. Check the file against `SHA256SUMS.txt` from the same release before you continue:
 
 ```powershell
-Get-FileHash '.\Shelduck_3.1.0_x64-setup.exe' -Algorithm SHA256
+Get-FileHash '.\Shelduck_3.2.0_x64-setup.exe' -Algorithm SHA256
 ```
 
 With winget, which comes with Windows 11 and current Windows 10. `--scope user` picks the per-user setup and `--scope machine` the MSI, and `winget upgrade Awizz.Shelduck` follows new releases:
@@ -40,7 +40,7 @@ With winget, which comes with Windows 11 and current Windows 10. `--scope user` 
 winget install Awizz.Shelduck
 ```
 
-With [Scoop](https://scoop.sh), which installs the portable version and adds the `shelduck` command. `scoop update shelduck` follows new releases:
+With [Scoop](https://scoop.sh), which installs the portable version, keeps its settings across updates and adds the `shelduck` command. `scoop update shelduck` follows new releases:
 
 ```powershell
 scoop install https://github.com/awizzz/shelduck/releases/latest/download/shelduck.json
@@ -58,9 +58,9 @@ From the same [Releases](https://github.com/awizzz/shelduck/releases/latest) pag
 - `arm64` and `aarch64` versions of the three for 64-bit Arm machines
 
 ```sh
-sudo apt install ./Shelduck_3.1.0_amd64.deb
-sudo dnf install ./Shelduck-3.1.0-1.x86_64.rpm
-chmod +x Shelduck_3.1.0_amd64.AppImage && ./Shelduck_3.1.0_amd64.AppImage
+sudo apt install ./Shelduck_3.2.0_amd64.deb
+sudo dnf install ./Shelduck-3.2.0-1.x86_64.rpm
+chmod +x Shelduck_3.2.0_amd64.AppImage && ./Shelduck_3.2.0_amd64.AppImage
 ```
 
 `sha256sum -c SHA256SUMS.txt --ignore-missing` checks what you downloaded. You need a distribution from 2022 or later (glibc 2.35 and WebKitGTK 4.1): Ubuntu 22.04, Debian 12, Fedora 36 or newer. AppImages need FUSE 2, which Ubuntu 24.04 leaves out: `sudo apt install libfuse2t64`.
@@ -151,6 +151,8 @@ deploy production eu
 - **Type in every pane at once.** `Ctrl+Shift+B` sends what you type to all the panes of a tab, and Type in every tab, in the palette, to every tab of the window, to run the same command on several servers or shells. A colored outline shows when it's on.
 - **Every command is a block.** Point at a finished command to see how long it took, copy it, copy its output or both as Markdown, or run it again.
 - **Find in every tab** (`Ctrl+Shift+Alt+F`), save a pane's output to a text file or a web page with its colors from its right-click menu, or log everything it prints to a file until you stop.
+- **One history for every shell.** The commands you run in the Shelduck shell, PowerShell, Git Bash, WSL, bash, zsh and SSH sessions land in one list, with the folder and the shell they ran in. `Ctrl+Shift+H` searches it: `Enter` runs a command again in the pane in front, `Shift+Enter` types it without running. It starts with what your shells' own history files hold, stays on your computer, and skips a command typed after a space.
+- **Record a pane** as an asciinema `.cast` file, with its timing, to share a demo or a bug. Play a recording opens one in a tab of its own: `Space` pauses, and long pauses are shortened. The file plays on asciinema.org and with `asciinema play` too.
 - **Watch a tab.** Get a notification when a tab you're not looking at prints something, or when a long job has been quiet for 30 seconds.
 - **Highlights.** Words like `error` or `FAILED` stand out in color in every pane, with a mark by the scrollbar, and can notify you when they show up in another tab.
 - **Jump between commands.** `Ctrl+↑` and `Ctrl+↓` scroll from one prompt to the next, a click on a prompt selects that command's output, and failed commands leave a red mark by the scrollbar. Copy last command output is in the palette and the right-click menu.
@@ -165,6 +167,8 @@ deploy production eu
 | Close tab | `Ctrl+Shift+W` |
 | Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab` |
 | Go to tab 1–9 | `Ctrl+Alt+1` … `Ctrl+Alt+9` |
+| Rename the tab (full-screen programs like htop keep `F2`) | `F2` |
+| Move the tab left / right | `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown` |
 | Split right / down | `Ctrl+Shift+D` / `Ctrl+Shift+E` |
 | Move to the pane left, right, above or below | `Alt+Arrow` |
 | Resize the pane in front | `Alt+Shift+Arrow` |
@@ -175,6 +179,7 @@ deploy production eu
 | Zoom the pane in front | `Ctrl+Shift+Z` |
 | Find in every tab | `Ctrl+Shift+Alt+F` |
 | Switch to a tab | `Ctrl+Shift+Space` |
+| Search the commands you ran, in every shell | `Ctrl+Shift+H` |
 | Mark mode (select with the keyboard) | `Ctrl+Shift+M` |
 | Pause the command in front (Shelduck shell) | `Ctrl+Z` |
 | Reopen the tab closed last | `Ctrl+Shift+Alt+T` |
@@ -189,7 +194,7 @@ All of these except going to a tab by number, moving between panes and opening l
 
 ## What's next
 
-Next up: one history of the commands from every shell, recording a pane to play back or share, a portable copy that keeps its settings next to it, and tabs from the keyboard. See the [roadmap](docs/roadmap.md), and open an issue for anything you'd like to see.
+Next up: tab groups in the side list, icons for profiles, editing a paste before it runs, and hearing finished commands with a screen reader. After that, more of Linux and a French interface. See the [roadmap](docs/roadmap.md), and open an issue for anything you'd like to see.
 
 ## Build from source
 

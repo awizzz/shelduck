@@ -36,6 +36,10 @@ export const defaultKeybindings: KeybindingPreferences = {
   findEverywhere: "Ctrl+Shift+Alt+F",
   switchTab: "Ctrl+Shift+Space",
   nextCommand: "Ctrl+ArrowDown",
+  renameTab: "F2",
+  moveTabLeft: "Ctrl+Shift+PageUp",
+  moveTabRight: "Ctrl+Shift+PageDown",
+  searchHistory: "Ctrl+Shift+H",
 };
 
 export const keybindingLabels: Record<keyof KeybindingPreferences, string> = {
@@ -62,6 +66,10 @@ export const keybindingLabels: Record<keyof KeybindingPreferences, string> = {
   findEverywhere: "Find in every tab",
   switchTab: "Switch to a tab",
   nextCommand: "Next command",
+  renameTab: "Rename tab",
+  moveTabLeft: "Move tab left",
+  moveTabRight: "Move tab right",
+  searchHistory: "Search command history",
 };
 
 /** What the terminal was set in before it shipped a typeface of its own. */
@@ -93,6 +101,7 @@ export const defaultPreferences: AppearancePreferences = {
   openInCurrentFolder: true,
   shellIntegration: true,
   restoreSession: true,
+  keepHistory: true,
   restoreScreens: true,
   reconnectSsh: true,
   explorerMenu: null,
@@ -219,6 +228,7 @@ export function sanitizePreferences(value: unknown): AppearancePreferences {
     windowsTerminalProfile: typeof value.windowsTerminalProfile === "boolean" ? value.windowsTerminalProfile : null,
     shellIntegration: booleanFrom(value.shellIntegration, defaultPreferences.shellIntegration),
     restoreSession: booleanFrom(value.restoreSession, defaultPreferences.restoreSession),
+    keepHistory: booleanFrom(value.keepHistory, defaultPreferences.keepHistory),
     restoreScreens: booleanFrom(value.restoreScreens, defaultPreferences.restoreScreens),
     reconnectSsh: booleanFrom(value.reconnectSsh, defaultPreferences.reconnectSsh),
     copyOnSelect: booleanFrom(value.copyOnSelect, defaultPreferences.copyOnSelect),

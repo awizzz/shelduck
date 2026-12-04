@@ -21,6 +21,18 @@ export function pinnedFirst(tabs: TerminalTab[]): TerminalTab[] {
   return [...tabs.filter((tab) => tab.pinned), ...tabs.filter((tab) => !tab.pinned)];
 }
 
+/** `tabs` with tab `id` moved one place left or right, never across the line after the pinned tabs. */
+export function shiftTab(tabs: TerminalTab[], id: string, delta: -1 | 1): TerminalTab[] {
+  const from = tabs.findIndex((tab) => tab.id === id);
+  const moved = tabs[from];
+  const other = tabs[from + delta];
+  if (!moved || !other || Boolean(moved.pinned) !== Boolean(other.pinned)) return tabs;
+  const next = [...tabs];
+  next[from] = other;
+  next[from + delta] = moved;
+  return next;
+}
+
 /** Where a pane's screen is kept between sessions. Workspaces keep none. */
 export type ScreenKeys = (paneId: string) => string;
 
@@ -45,7 +57,9 @@ function persistLayout(node: LayoutNode, panes: ReadonlyMap<string, TerminalPane
 }
 
 /** Tabs as they are saved: names, colors, splits, and the profile and folder of each pane. */
-export function snapshotOf(tabs: TerminalTab[], activeTabId: string, extras: Extras = {}): SessionSnapshot {
+export function snapshotOf(all: TerminalTab[], activeTabId: string, extras: Extras = {}): SessionSnapshot {
+  // A recording being played back isn't a shell to start again.
+  const tabs = all.filter((tab) => !tab.panes.some((pane) => pane.playback));
   return {
     version: 3,
     activeTabIndex: Math.max(0, tabs.findIndex((tab) => tab.id === activeTabId)),

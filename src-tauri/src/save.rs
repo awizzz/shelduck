@@ -1,4 +1,5 @@
-//! Saving what a pane shows to a text file the user picks, at once or as it comes (a log).
+//! Saving what a pane shows to a file the user picks: at once, as it comes (a log), or
+//! with its timing (an asciinema recording).
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -69,6 +70,7 @@ async fn choose_file(
 
 const TEXT: (&str, &[&str]) = ("Text", &["txt", "log"]);
 const WEB_PAGE: (&str, &[&str]) = ("Web page", &["html", "htm"]);
+const RECORDING: (&str, &[&str]) = ("asciinema recording", &["cast"]);
 
 /// Asks where to save `contents`, plain text or a web page, and saves it there. None
 /// when the user cancels.
@@ -121,16 +123,22 @@ pub struct StartedLog {
     path: String,
 }
 
-/// Asks where to log a pane's output and creates that file. None when the user cancels.
+/// Asks where to log a pane's output, or record it, and creates that file. None when the
+/// user cancels.
 #[tauri::command]
 pub async fn start_log(
     app: AppHandle,
     window: WebviewWindow,
     logs: State<'_, Logs>,
     name: String,
+    recording: Option<bool>,
 ) -> Result<Option<StartedLog>, String> {
-    let Some(path) =
-        choose_file(app, window, "Log output to", file_name(&name, "log"), TEXT).await?
+    let (title, extension, filter) = if recording == Some(true) {
+        ("Record pane to", "cast", RECORDING)
+    } else {
+        ("Log output to", "log", TEXT)
+    };
+    let Some(path) = choose_file(app, window, title, file_name(&name, extension), filter).await?
     else {
         return Ok(None);
     };

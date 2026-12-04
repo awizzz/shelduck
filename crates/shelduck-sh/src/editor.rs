@@ -409,6 +409,28 @@ fn mark(sequence: &str) {
     let _ = out.flush();
 }
 
+/// `line` for OSC 633;E: backslashes, semicolons and control characters as `\xHH`, so
+/// none of them ends or splits the sequence.
+fn escape_command(line: &str) -> String {
+    let mut escaped = String::with_capacity(line.len());
+    for c in line.chars() {
+        match c {
+            '\\' => escaped.push_str("\\\\"),
+            ';' => escaped.push_str("\\x3b"),
+            c if c.is_ascii_control() => escaped.push_str(&format!("\\x{:02x}", c as u32)),
+            c => escaped.push(c),
+        }
+    }
+    escaped
+}
+
+/// Tells the terminal the command line as typed (OSC 633;E, as VS Code reads it).
+fn report_command(line: &str) {
+    let mut out = std::io::stdout();
+    let _ = write!(out, "\x1b]633;E;{}\x07", escape_command(line));
+    let _ = out.flush();
+}
+
 /// Tells the terminal where the shell is (OSC 7), so new tabs and splits can open
 /// in the same folder.
 fn report_folder(cwd: &std::path::Path) {
@@ -576,6 +598,7 @@ pub fn interactive(shell: &mut Shell) -> i32 {
                 let name = line.split_whitespace().next().unwrap_or("").to_owned();
                 set_title(&name);
                 if integration {
+                    report_command(&line);
                     mark("C");
                 }
                 let started = Instant::now();
@@ -610,6 +633,15 @@ pub fn interactive(shell: &mut Shell) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn escapes_the_command_line_it_reports() {
+        assert_eq!(
+            escape_command("echo \"a;b\" \\ x\nls\u{7}"),
+            r#"echo "a\x3bb" \\ x\x0als\x07"#
+        );
+        assert_eq!(escape_command("ls -la ~/Zoé"), "ls -la ~/Zoé");
+    }
 
     #[test]
     fn reports_folders_as_file_urls() {

@@ -1,5 +1,6 @@
 import { Fragment, createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
 import { Check, ChevronRight, Globe, Info, Keyboard, Monitor, Paintbrush, Palette, Pencil, Plus, RotateCcw, Search, SquareTerminal, ToggleRight, Trash, X } from "lucide-react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { version } from "../../package.json";
 import appIcon from "../assets/icon.svg";
 import { deleteCustomProfile, draftOf, listCustomProfiles, newDraft, saveCustomProfile, splitArguments, sshCommand } from "../customProfiles";
@@ -43,6 +44,7 @@ interface SettingsPanelProps {
   onClose: () => void;
   onReset: () => void;
   onClearSession: () => void;
+  onClearHistory: () => void;
   /** Called after a custom profile was added, changed or removed. */
   onProfilesChanged: () => Promise<void>;
   /** What Windows offers to open the app in a folder; null outside the desktop app. */
@@ -123,6 +125,16 @@ type UpdateState =
   | { kind: "error"; message: string; update?: UpdateInfo };
 
 /** "Check now", and what it found. */
+/** Where a portable copy keeps everything, or nothing for an installed one. */
+function usePortableFolder(): string | null {
+  const [folder, setFolder] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isTauri()) return;
+    void invoke<string | null>("portable_folder").then(setFolder, () => undefined);
+  }, []);
+  return folder;
+}
+
 function UpdateCheck() {
   const [state, setState] = useState<UpdateState>({ kind: "idle" });
   const errorText = (reason: unknown) => reason instanceof Error ? reason.message : String(reason);
@@ -643,7 +655,7 @@ function CustomProfilesGroup({ profiles, defaultProfileId, onDefaultRemoved, onP
   );
 }
 
-export default function SettingsPanel({ open, initialPage, profiles, preferences, onChange, onClose, onReset, onClearSession, onProfilesChanged, launchers, defaultTerminal, onDefaultTerminalChange, administrator = false, workspaces, onWorkspacesChange, quickTerminalProblem = null, sync, backdrop }: SettingsPanelProps) {
+export default function SettingsPanel({ open, initialPage, profiles, preferences, onChange, onClose, onReset, onClearSession, onClearHistory, onProfilesChanged, launchers, defaultTerminal, onDefaultTerminalChange, administrator = false, workspaces, onWorkspacesChange, quickTerminalProblem = null, sync, backdrop }: SettingsPanelProps) {
   const [page, setPage] = useState<SettingsPage>("appearance");
   const [query, setQuery] = useState("");
   const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
@@ -656,6 +668,7 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
     setFound(!searching || Boolean(scrollRef.current?.querySelector(".group:not(.is-filtered), .row--match")));
   });
   const [message, setMessage] = useState<{ tone: "error" | "info"; text: string } | null>(null);
+  const portableFolder = usePortableFolder();
   /** The workspace whose start commands are shown. */
   const [commandsOf, setCommandsOf] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -1281,6 +1294,14 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                     <button className="button" type="button" onClick={() => { onClearSession(); setMessage({ tone: "info", text: "Saved layout cleared." }); }}>Clear</button>
                   </Row>
                 </Group>
+                <Group title="Command history" description={`The commands run in every pane, whatever the shell, to search and run again with ${preferences.keybindings.searchHistory || "the command palette"}. Kept on this ${COMPUTER} only; a command typed after a space stays out.`}>
+                  <Row label="Keep a history of commands">
+                    <Switch label="Keep a history of commands" checked={preferences.keepHistory} onChange={(value) => patch("keepHistory", value)} />
+                  </Row>
+                  <Row label="History">
+                    <button className="button" type="button" onClick={() => { onClearHistory(); setMessage({ tone: "info", text: "History cleared. Your shells' own history files are left as they are." }); }}>Clear</button>
+                  </Row>
+                </Group>
               </section>}
 
               {shows("about") && <section className="settings__section" aria-label={searching ? pageLabel("about") : undefined}>
@@ -1289,7 +1310,8 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                   <img src={appIcon} alt="" width={64} height={64} />
                   <div>
                     <h2>Shelduck</h2>
-                    <p>Version {version}</p>
+                    <p>Version {version}{portableFolder ? " · portable" : ""}</p>
+                    {portableFolder && <p className="about__portable">Settings, tabs, profiles and history are kept next to the app, in <code>{portableFolder}</code>. Copy the app's folder to take them along.</p>}
                   </div>
                 </div>
                 <Group title="Updates">

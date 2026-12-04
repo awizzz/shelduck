@@ -11,6 +11,8 @@ export interface PaletteCommand {
   shortcut?: string;
   keywords?: string;
   run: () => void;
+  /** What Shift+Enter does instead, and its name in the footer. */
+  alternate?: { label: string; run: () => void };
 }
 
 interface CommandPaletteProps {
@@ -21,6 +23,10 @@ interface CommandPaletteProps {
   empty?: string;
   /** Commands made from what's typed, listed first (a server to connect to, say). */
   fromQuery?: (query: string) => PaletteCommand[];
+  /** Lists this many results at most. */
+  limit?: number;
+  /** The labels are code (commands), set in the terminal's typeface. */
+  code?: boolean;
 }
 
 export interface Match {
@@ -58,7 +64,7 @@ function Highlight({ text, positions }: { text: string; positions: number[] }) {
   return <>{[...text].map((char, index) => marked.has(index) ? <mark key={index}>{char}</mark> : <Fragment key={index}>{char}</Fragment>)}</>;
 }
 
-export default function CommandPalette({ open, commands, onClose, placeholder = "Type a command", empty = "No matching command", fromQuery }: CommandPaletteProps) {
+export default function CommandPalette({ open, commands, onClose, placeholder = "Type a command", empty = "No matching command", fromQuery, limit, code = false }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -77,8 +83,8 @@ export default function CommandPalette({ open, commands, onClose, placeholder = 
     const matches = commands.map((command) => matchCommand(command, normalized)).filter((item): item is Match => item !== null);
     const sorted = normalized ? matches.sort((a, b) => b.score - a.score) : matches;
     const typed = fromQuery?.(query).map((command): Match => ({ command, score: Infinity, positions: [] })) ?? [];
-    return [...typed, ...sorted];
-  }, [commands, fromQuery, query]);
+    return [...typed, ...sorted].slice(0, limit);
+  }, [commands, fromQuery, limit, query]);
 
   useEffect(() => setActiveIndex(0), [query]);
 
@@ -89,16 +95,18 @@ export default function CommandPalette({ open, commands, onClose, placeholder = 
   if (!open) return null;
 
   const grouped = !query.trim();
-  const runAt = (index: number) => {
+  const runAt = (index: number, alternate = false) => {
     const command = results[index]?.command;
     if (!command) return;
     onClose();
-    command.run();
+    if (alternate && command.alternate) command.alternate.run();
+    else command.run();
   };
+  const alternate = results[activeIndex]?.command.alternate;
 
   return (
     <div className="overlay overlay--palette" role="presentation" onMouseDown={onClose}>
-      <section className="palette" role="dialog" aria-modal="true" aria-label="Command palette" onMouseDown={(event) => event.stopPropagation()}>
+      <section className={`palette ${code ? "palette--code" : ""}`} role="dialog" aria-modal="true" aria-label="Command palette" onMouseDown={(event) => event.stopPropagation()}>
         <div className="palette__search">
           <Search size={16} strokeWidth={1.8} aria-hidden="true" />
           <input
@@ -117,7 +125,7 @@ export default function CommandPalette({ open, commands, onClose, placeholder = 
               else if (event.key === "ArrowUp") { event.preventDefault(); setActiveIndex((index) => Math.max(0, index - 1)); }
               else if (event.key === "PageDown") { event.preventDefault(); setActiveIndex((index) => Math.min(results.length - 1, index + 8)); }
               else if (event.key === "PageUp") { event.preventDefault(); setActiveIndex((index) => Math.max(0, index - 8)); }
-              else if (event.key === "Enter") { event.preventDefault(); runAt(activeIndex); }
+              else if (event.key === "Enter") { event.preventDefault(); runAt(activeIndex, event.shiftKey); }
             }}
           />
         </div>
@@ -148,6 +156,7 @@ export default function CommandPalette({ open, commands, onClose, placeholder = 
         <footer className="palette__footer">
           <span><kbd>↑</kbd><kbd>↓</kbd> to navigate</span>
           <span><kbd><CornerDownLeft size={10} /></kbd> to run</span>
+          {alternate && <span><kbd>Shift</kbd><kbd><CornerDownLeft size={10} /></kbd> to {alternate.label}</span>}
           <span><kbd>Esc</kbd> to close</span>
         </footer>
       </section>

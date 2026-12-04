@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { paneIds, paneLeaf, splitPane, type LayoutNode } from "./layout";
 import { previewProfiles } from "./profiles";
-import { loadSession, saveSession } from "./session";
+import { loadSession, saveSession, shiftTab } from "./session";
 import type { TerminalProfile, TerminalTab } from "./types";
 
 const [shelduck, pwsh] = previewProfiles as [typeof previewProfiles[0], typeof previewProfiles[0]];
@@ -135,5 +135,24 @@ describe("profiles in a saved session", () => {
     const first = tab(custom);
     saveSession([first], first.id);
     expect(loadSession([...previewProfiles, { ...custom, available: false }])!.tabs[0]!.panes[0]!.profile.id).toBe("shelduck");
+  });
+});
+
+describe("shiftTab", () => {
+  const tab = (id: string, pinned?: boolean) => ({ id, pinned }) as TerminalTab;
+  const ids = (tabs: TerminalTab[]) => tabs.map((each) => each.id).join(" ");
+  const tabs = [tab("a", true), tab("b", true), tab("c"), tab("d")];
+
+  it("moves a tab one place", () => {
+    expect(ids(shiftTab(tabs, "c", 1))).toBe("a b d c");
+    expect(ids(shiftTab(tabs, "b", -1))).toBe("b a c d");
+  });
+
+  it("stops at the ends and at the pinned tabs", () => {
+    expect(shiftTab(tabs, "a", -1)).toBe(tabs);
+    expect(shiftTab(tabs, "d", 1)).toBe(tabs);
+    expect(shiftTab(tabs, "c", -1)).toBe(tabs);
+    expect(shiftTab(tabs, "b", 1)).toBe(tabs);
+    expect(shiftTab(tabs, "missing", 1)).toBe(tabs);
   });
 });

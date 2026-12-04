@@ -1,3 +1,4 @@
+import type { Cast } from "./recording";
 import type { TerminalTheme } from "./themes";
 import type { LayoutNode } from "./layout";
 
@@ -112,6 +113,10 @@ export interface KeybindingPreferences {
   findEverywhere: string;
   switchTab: string;
   nextCommand: string;
+  renameTab: string;
+  moveTabLeft: string;
+  moveTabRight: string;
+  searchHistory: string;
 }
 
 /** Where new shells start when they have no folder of their own. */
@@ -175,6 +180,8 @@ export interface AppearancePreferences {
   /** PowerShell, Git Bash and WSL get a script that marks their commands. */
   shellIntegration: boolean;
   restoreSession: boolean;
+  /** Commands run in any pane are kept for the palette's history. */
+  keepHistory: boolean;
   /** Restored panes show what they last printed. */
   restoreScreens: boolean;
   /** An SSH connection that drops (ssh exits with 255) starts again after a countdown. */
@@ -273,6 +280,8 @@ export interface TerminalPaneModel {
   title?: string;
   /** Points added to the font size for this pane alone. Not saved. */
   fontDelta?: number;
+  /** A recording the pane plays back instead of running a shell. Not saved. */
+  playback?: { name: string; cast: Cast };
 }
 
 export type TabWatch = "output" | "silence";

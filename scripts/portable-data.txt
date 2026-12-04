@@ -1,0 +1,8 @@
+This folder makes Shelduck portable.
+
+Everything the app writes goes here: settings, tabs, profiles, the command history and
+the Shelduck shell's history. Keep it next to Shelduck.exe and the whole folder can move
+to another PC or live on a USB stick.
+
+The first start copies the settings of a Shelduck installed on this PC, if there is one.
+Without this folder, Shelduck keeps its settings in your user profile, like the installed app.

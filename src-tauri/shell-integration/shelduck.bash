@@ -54,11 +54,12 @@ __shelduck_precmd() {
   return "$status"
 }
 
-# Runs after your own PROMPT_COMMAND, so a prompt it rebuilds still gets its mark.
+# Runs after your own PROMPT_COMMAND, so a prompt it rebuilds still gets its marks: A where
+# it starts, B where it ends and the command begins.
 __shelduck_mark_prompt() {
   case $PS1 in
     *'133;A'*) ;;
-    *) PS1='\[\e]133;A\a\]'$PS1 ;;
+    *) PS1='\[\e]133;A\a\]'$PS1'\[\e]133;B\a\]' ;;
   esac
 }
 
