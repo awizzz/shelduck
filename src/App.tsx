@@ -878,7 +878,7 @@ export default function App() {
   // The main window owns the quick terminal's shortcut, so there's one, whichever window changed it.
   const [quickTerminalProblem, setQuickTerminalProblem] = useState<string | null>(null);
   useEffect(() => {
-    if (!nativeHost || !isWindows || isAdministrator || isQuickTerminal) return;
+    if (!nativeHost || isAdministrator || isQuickTerminal) return;
     invoke("set_quick_terminal", { enabled: preferences.quickTerminal, shortcut: preferences.quickTerminalShortcut, height: preferences.quickTerminalHeight, keepRunning: preferences.quickTerminalKeepRunning })
       .then(() => setQuickTerminalProblem(null))
       .catch((error: unknown) => setQuickTerminalProblem(String(error)));

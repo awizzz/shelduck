@@ -1,3 +1,4 @@
+import { isWindows } from "./platform";
 /**
  * Global shortcuts name physical keys, as `KeyboardEvent.code` does, so the key under
  * Escape stays that key on any layout: ` in QWERTY, ² in AZERTY. src-tauri/src/quick.rs
@@ -41,7 +42,8 @@ export function globalShortcutLabel(shortcut: string, layout?: ReadonlyMap<strin
   const code = parts.pop() ?? "";
   const printed = layout?.get(code);
   const key = printed && printed.trim() ? printed.toUpperCase() : US_LABELS[code] ?? code.replace(/^(?:Key|Digit)/, "");
-  return [...parts, key].join("+");
+  // Linux desktops call the Windows key Super.
+  return [...parts.map((part) => part === "Win" && !isWindows ? "Super" : part), key].join("+");
 }
 
 interface KeyboardLayoutApi {

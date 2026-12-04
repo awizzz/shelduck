@@ -366,7 +366,375 @@ mod hotkey {
     }
 }
 
-#[cfg(not(windows))]
+/// The key as Linux numbers it (evdev): the PC scan codes of the keys that type, and
+/// their own codes for the rest. X11 key codes are these plus 8.
+#[cfg(any(target_os = "linux", test))]
+fn evdev_code(key: Key) -> Option<u32> {
+    Some(match key {
+        Key::Scan(code) => code,
+        // F1–F10, F11 and F12, then F13–F24.
+        Key::Virtual(vk @ 0x70..=0x79) => vk - 0x70 + 59,
+        Key::Virtual(0x7a) => 87,
+        Key::Virtual(0x7b) => 88,
+        Key::Virtual(vk @ 0x7c..=0x87) => vk - 0x7c + 183,
+        Key::Virtual(0x21) => 104,
+        Key::Virtual(0x22) => 109,
+        Key::Virtual(0x23) => 107,
+        Key::Virtual(0x24) => 102,
+        Key::Virtual(0x25) => 105,
+        Key::Virtual(0x26) => 103,
+        Key::Virtual(0x27) => 106,
+        Key::Virtual(0x28) => 108,
+        Key::Virtual(0x2d) => 110,
+        Key::Virtual(0x2e) => 111,
+        Key::Virtual(_) => return None,
+    })
+}
+
+/// The shortcut as the GlobalShortcuts portal reads it: "CTRL+ALT+grave".
+#[cfg(any(target_os = "linux", test))]
+fn portal_trigger(shortcut: &Shortcut) -> Option<String> {
+    const LETTERS: [(u32, &str); 3] =
+        [(0x10, "qwertyuiop"), (0x1e, "asdfghjkl"), (0x2c, "zxcvbnm")];
+    let name = match shortcut.key {
+        Key::Scan(code @ 0x02..=0x0b) => ((code - 1) % 10).to_string(),
+        Key::Scan(code) => LETTERS
+            .iter()
+            .find_map(|(first, row)| {
+                code.checked_sub(*first)
+                    .and_then(|index| row.chars().nth(index as usize))
+                    .map(String::from)
+            })
+            .or_else(|| {
+                let name = match code {
+                    0x29 => "grave",
+                    0x0c => "minus",
+                    0x0d => "equal",
+                    0x1a => "bracketleft",
+                    0x1b => "bracketright",
+                    0x27 => "semicolon",
+                    0x28 => "apostrophe",
+                    0x2b => "backslash",
+                    0x33 => "comma",
+                    0x34 => "period",
+                    0x35 => "slash",
+                    0x56 => "less",
+                    0x39 => "space",
+                    _ => return None,
+                };
+                Some(name.to_owned())
+            })?,
+        Key::Virtual(vk @ 0x70..=0x87) => format!("F{}", vk - 0x6f),
+        Key::Virtual(vk) => match vk {
+            0x21 => "Page_Up",
+            0x22 => "Page_Down",
+            0x23 => "End",
+            0x24 => "Home",
+            0x25 => "Left",
+            0x26 => "Up",
+            0x27 => "Right",
+            0x28 => "Down",
+            0x2d => "Insert",
+            0x2e => "Delete",
+            _ => return None,
+        }
+        .to_owned(),
+    };
+    let modifiers = [
+        (shortcut.ctrl, "CTRL"),
+        (shortcut.alt, "ALT"),
+        (shortcut.shift, "SHIFT"),
+        (shortcut.win, "LOGO"),
+    ];
+    let mut parts: Vec<String> = modifiers
+        .iter()
+        .filter(|(on, _)| *on)
+        .map(|(_, name)| (*name).to_owned())
+        .collect();
+    parts.push(name);
+    Some(parts.join("+"))
+}
+
+#[cfg(target_os = "linux")]
+mod hotkey {
+    //! A global shortcut on Linux. On X11 the key is grabbed on the root window, through
+    //! an X connection of its own. Wayland lets no app do that: the desktop binds it
+    //! instead, through the GlobalShortcuts portal (KDE Plasma 6, GNOME 48 and later),
+    //! and asks the user to confirm it once.
+
+    use super::Shortcut;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    pub(super) enum Request {
+        Set(Option<Shortcut>, mpsc::Sender<Result<(), String>>),
+    }
+
+    pub struct Listener {
+        requests: mpsc::Sender<Request>,
+    }
+
+    impl Listener {
+        pub fn start(on_press: impl Fn() + Send + 'static) -> Self {
+            let (requests, received) = mpsc::channel();
+            let wayland =
+                std::env::var_os("WAYLAND_DISPLAY").is_some_and(|display| !display.is_empty());
+            std::thread::spawn(move || {
+                if wayland {
+                    portal::run(received, on_press);
+                } else {
+                    x11::run(received, on_press);
+                }
+            });
+            Self { requests }
+        }
+
+        pub fn set(&self, shortcut: Option<Shortcut>) -> Result<(), String> {
+            let (reply, answer) = mpsc::channel();
+            self.requests
+                .send(Request::Set(shortcut, reply))
+                .map_err(|_| "The shortcut stopped working. Restart Shelduck.".to_owned())?;
+            answer
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap_or_else(|_| Err("The desktop didn't answer about the shortcut.".to_owned()))
+        }
+    }
+
+    /// Answers every request with `error`, for a listener that can't work.
+    fn refuse(requests: mpsc::Receiver<Request>, error: &str) {
+        for Request::Set(_, reply) in requests {
+            let _ = reply.send(Err(error.to_owned()));
+        }
+    }
+
+    mod x11 {
+        use super::super::{evdev_code, Shortcut};
+        use super::{refuse, Request};
+        use std::os::fd::AsRawFd;
+        use std::sync::mpsc;
+        use std::time::{Duration, Instant};
+        use x11rb::connection::Connection;
+        use x11rb::protocol::xproto::{ConnectionExt, GrabMode, KeyButMask, ModMask, Window};
+        use x11rb::protocol::Event;
+
+        /// Holding the keys repeats them; a second press this soon is the same one.
+        const REPEAT: Duration = Duration::from_millis(350);
+
+        fn modifiers(shortcut: &Shortcut) -> u16 {
+            let mut mask = 0;
+            for (on, bit) in [
+                (shortcut.ctrl, ModMask::CONTROL),
+                (shortcut.alt, ModMask::M1),
+                (shortcut.shift, ModMask::SHIFT),
+                (shortcut.win, ModMask::M4),
+            ] {
+                if on {
+                    mask |= u16::from(bit);
+                }
+            }
+            mask
+        }
+
+        /// The same keys with Caps Lock or Num Lock on.
+        fn variants(mask: u16) -> [u16; 4] {
+            let (caps, num) = (u16::from(ModMask::LOCK), u16::from(ModMask::M2));
+            [mask, mask | caps, mask | num, mask | caps | num]
+        }
+
+        fn grab(
+            connection: &impl Connection,
+            root: Window,
+            code: u8,
+            mask: u16,
+        ) -> Result<(), String> {
+            for (index, variant) in variants(mask).into_iter().enumerate() {
+                let grabbed = connection
+                    .grab_key(
+                        true,
+                        root,
+                        ModMask::from(variant),
+                        code,
+                        GrabMode::ASYNC,
+                        GrabMode::ASYNC,
+                    )
+                    .map_err(|error| error.to_string())
+                    .and_then(|cookie| cookie.check().map_err(|error| error.to_string()));
+                if grabbed.is_err() {
+                    ungrab(connection, root, code, &variants(mask)[..index]);
+                    return Err(
+                        "Another app already uses this shortcut. Pick another one.".to_owned()
+                    );
+                }
+            }
+            Ok(())
+        }
+
+        fn ungrab(connection: &impl Connection, root: Window, code: u8, masks: &[u16]) {
+            for mask in masks {
+                if let Ok(cookie) = connection.ungrab_key(code, root, ModMask::from(*mask)) {
+                    let _ = cookie.check();
+                }
+            }
+        }
+
+        pub(super) fn run(requests: mpsc::Receiver<Request>, on_press: impl Fn()) {
+            let Ok((connection, screen)) = x11rb::connect(None) else {
+                return refuse(
+                    requests,
+                    "There's no X display to listen to the shortcut on.",
+                );
+            };
+            let root = connection.setup().roots[screen].root;
+            let watched = u16::from(
+                KeyButMask::CONTROL | KeyButMask::MOD1 | KeyButMask::SHIFT | KeyButMask::MOD4,
+            );
+            let mut current: Option<(u8, u16)> = None;
+            let mut last_press: Option<Instant> = None;
+            loop {
+                loop {
+                    match requests.try_recv() {
+                        Ok(Request::Set(shortcut, reply)) => {
+                            if let Some((code, mask)) = current.take() {
+                                ungrab(&connection, root, code, &variants(mask));
+                            }
+                            let wanted = shortcut.and_then(|shortcut| {
+                                let code = u8::try_from(evdev_code(shortcut.key)? + 8).ok()?;
+                                Some((code, modifiers(&shortcut)))
+                            });
+                            let result = match wanted {
+                                Some((code, mask)) => grab(&connection, root, code, mask)
+                                    .map(|()| current = Some((code, mask))),
+                                None if shortcut.is_some() => {
+                                    Err("This key can't be a shortcut here.".to_owned())
+                                }
+                                None => Ok(()),
+                            };
+                            let _ = connection.flush();
+                            let _ = reply.send(result);
+                        }
+                        Err(mpsc::TryRecvError::Empty) => break,
+                        Err(mpsc::TryRecvError::Disconnected) => return,
+                    }
+                }
+                while let Ok(Some(event)) = connection.poll_for_event() {
+                    let Event::KeyPress(press) = event else {
+                        continue;
+                    };
+                    let pressed = (press.detail, u16::from(press.state) & watched);
+                    if current != Some(pressed) {
+                        continue;
+                    }
+                    if last_press.is_some_and(|at| at.elapsed() < REPEAT) {
+                        continue;
+                    }
+                    last_press = Some(Instant::now());
+                    on_press();
+                }
+                // Wait for the X server, a fifth of a second at most, so requests aren't kept waiting.
+                let mut fd = libc::pollfd {
+                    fd: connection.stream().as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                };
+                // SAFETY: one pollfd for a descriptor this connection owns while it's alive.
+                unsafe { libc::poll(&mut fd, 1, 200) };
+            }
+        }
+    }
+
+    mod portal {
+        use super::super::{portal_trigger, Shortcut};
+        use super::{refuse, Request};
+        use ashpd::desktop::global_shortcuts::{
+            BindShortcutsOptions, GlobalShortcuts, NewShortcut,
+        };
+        use ashpd::desktop::{CreateSessionOptions, Session};
+        use futures_util::StreamExt;
+        use std::sync::mpsc;
+
+        const ID: &str = "quick-terminal";
+        const NO_PORTAL: &str = "Your desktop doesn't let apps have a global shortcut. KDE Plasma 6 and GNOME 48 or later do.";
+
+        pub(super) fn run(requests: mpsc::Receiver<Request>, on_press: impl Fn() + Send + 'static) {
+            let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            else {
+                return refuse(requests, NO_PORTAL);
+            };
+            let (forward, mut incoming) = tokio::sync::mpsc::unbounded_channel();
+            std::thread::spawn(move || {
+                for request in requests {
+                    if forward.send(request).is_err() {
+                        return;
+                    }
+                }
+            });
+            runtime.block_on(async move {
+                let Ok(portal) = GlobalShortcuts::new().await else {
+                    while let Some(Request::Set(_, reply)) = incoming.recv().await {
+                        let _ = reply.send(Err(NO_PORTAL.to_owned()));
+                    }
+                    return;
+                };
+                let Ok(mut activated) = portal.receive_activated().await else {
+                    return;
+                };
+                let mut session: Option<Session<GlobalShortcuts>> = None;
+                loop {
+                    tokio::select! {
+                        request = incoming.recv() => {
+                            let Some(Request::Set(shortcut, reply)) = request else { return };
+                            if let Some(old) = session.take() {
+                                let _ = old.close().await;
+                            }
+                            let Some(shortcut) = shortcut else {
+                                let _ = reply.send(Ok(()));
+                                continue;
+                            };
+                            match bind(&portal, &shortcut).await {
+                                Ok(bound) => {
+                                    session = Some(bound);
+                                    let _ = reply.send(Ok(()));
+                                }
+                                Err(error) => {
+                                    let _ = reply.send(Err(error));
+                                }
+                            }
+                        }
+                        Some(event) = activated.next() => {
+                            if session.is_some() && event.shortcut_id() == ID {
+                                on_press();
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        /// A session with the shortcut. The desktop may show the user a dialog first, and
+        /// keeps the trigger they choose; `shortcut` is only a suggestion.
+        async fn bind(
+            portal: &GlobalShortcuts,
+            shortcut: &Shortcut,
+        ) -> Result<Session<GlobalShortcuts>, String> {
+            let session = portal
+                .create_session(CreateSessionOptions::default())
+                .await
+                .map_err(|_| NO_PORTAL.to_owned())?;
+            let trigger = portal_trigger(shortcut);
+            let wanted = NewShortcut::new(ID, "Show or hide the quick terminal")
+                .preferred_trigger(trigger.as_deref());
+            portal
+                .bind_shortcuts(&session, &[wanted], None, BindShortcutsOptions::default())
+                .await
+                .map_err(|error| format!("The desktop refused the shortcut: {error}"))?;
+            Ok(session)
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 mod hotkey {
     use super::Shortcut;
 
@@ -378,7 +746,7 @@ mod hotkey {
         }
 
         pub fn set(&self, _shortcut: Option<Shortcut>) -> Result<(), String> {
-            Err("The quick terminal exists on Windows only.".to_owned())
+            Err("The quick terminal isn't available on this system yet.".to_owned())
         }
     }
 }
@@ -386,6 +754,44 @@ mod hotkey {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_keys_for_linux() {
+        let shortcut = |text: &str| parse(text).unwrap();
+        assert_eq!(evdev_code(shortcut("Ctrl+Backquote").key), Some(41));
+        assert_eq!(evdev_code(shortcut("Ctrl+KeyT").key), Some(20));
+        assert_eq!(evdev_code(shortcut("Alt+F12").key), Some(88));
+        assert_eq!(evdev_code(shortcut("Alt+F13").key), Some(183));
+        assert_eq!(evdev_code(shortcut("Ctrl+ArrowDown").key), Some(108));
+        assert_eq!(
+            portal_trigger(&shortcut("Ctrl+Backquote")).as_deref(),
+            Some("CTRL+grave")
+        );
+        assert_eq!(
+            portal_trigger(&shortcut("Ctrl+Shift+KeyT")).as_deref(),
+            Some("CTRL+SHIFT+t")
+        );
+        assert_eq!(
+            portal_trigger(&shortcut("Win+Digit0")).as_deref(),
+            Some("LOGO+0")
+        );
+        assert_eq!(
+            portal_trigger(&shortcut("Ctrl+Alt+Digit1")).as_deref(),
+            Some("CTRL+ALT+1")
+        );
+        assert_eq!(
+            portal_trigger(&shortcut("Alt+F9")).as_deref(),
+            Some("ALT+F9")
+        );
+        assert_eq!(
+            portal_trigger(&shortcut("Ctrl+PageDown")).as_deref(),
+            Some("CTRL+Page_Down")
+        );
+        assert_eq!(
+            portal_trigger(&shortcut("Ctrl+KeyM")).as_deref(),
+            Some("CTRL+m")
+        );
+    }
 
     #[test]
     fn reads_physical_keys() {

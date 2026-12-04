@@ -1132,12 +1132,11 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                     </select>
                   </Row>
                 </Group>
-                {isWindows && <>
                 <Group title="Quick terminal" description={administrator ? "Change this from an ordinary window." : undefined}>
                   <Row label="Quick terminal" description="A shortcut drops a terminal down from the top of the screen, over whatever you're doing, and the same shortcut puts it away. It has tabs of its own and works while Shelduck is open.">
                     <Switch label="Quick terminal" checked={preferences.quickTerminal} disabled={administrator} onChange={(value) => patch("quickTerminal", value)} />
                   </Row>
-                  <Row label="Shortcut" description={quickTerminalProblem ?? "Works whatever app is in front."} error={quickTerminalProblem !== null && preferences.quickTerminal}>
+                  <Row label="Shortcut" description={quickTerminalProblem ?? (isWindows ? "Works whatever app is in front." : "Works whatever app is in front. On Wayland your desktop asks you to confirm it once, and you change it later in its own shortcut settings.")} error={quickTerminalProblem !== null && preferences.quickTerminal}>
                     <GlobalShortcutRecorder value={preferences.quickTerminalShortcut} disabled={administrator || !preferences.quickTerminal} onChange={(value) => patch("quickTerminalShortcut", value)} />
                   </Row>
                   <Row label="Height">
@@ -1155,6 +1154,7 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                     <Switch label="Hide when you click elsewhere" checked={preferences.quickTerminalHideOnBlur} disabled={administrator || !preferences.quickTerminal} onChange={(value) => patch("quickTerminalHideOnBlur", value)} />
                   </Row>
                 </Group>
+                {isWindows && <>
                 <Group title="Windows" description={administrator ? "Change these from an ordinary window." : undefined}>
                   <Row
                     label="Default terminal"
