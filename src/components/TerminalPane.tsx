@@ -19,6 +19,7 @@ import { windowsBuild } from "../platform";
 import { isPaste, isTerminalReport, pasteLineCount, pastePreview as previewText, quoteDroppedPath, trimSingleLinePaste } from "../terminalInput";
 import { previewSession } from "../preview-session";
 import { startLog, type PaneLog } from "../paneLog";
+import { startRecorder, type Recorder } from "../recording";
 import { commandInput } from "../savedCommands";
 import { commandMarkdown, formatElapsed } from "../notify";
 import { mix } from "../color";
@@ -75,6 +76,8 @@ interface TerminalPaneProps {
   onProgress?: (progress: Progress | null) => void;
   /** The file this pane started logging to, or null once it stopped. */
   onLog?: (path: string | null) => void;
+  /** The file this pane started recording to, or null once it stopped. */
+  onRecord?: (path: string | null) => void;
   /** A highlight that asks for a notification showed up in this line. */
   onHighlight?: (highlight: Highlight, line: string) => void;
   onClose: () => void;
@@ -205,6 +208,7 @@ export default function TerminalPane({
   onReady,
   onProgress,
   onLog,
+  onRecord,
   onHighlight,
   onClose,
 }: TerminalPaneProps) {
@@ -228,7 +232,7 @@ export default function TerminalPane({
   const fontSize = Math.min(40, Math.max(6, preferences.fontSize + fontDelta));
   const fontSizeRef = useRef(fontSize);
   fontSizeRef.current = fontSize;
-  const callbacksRef = useRef({ onFontSizeDelta, onPaneZoom, onTitleChange, onActivity, onOutput, onSearchResult, onContextMenu, onCommandFinished, onNotify, onFolderChange, onInput, onNotice, onReady, onProgress, onLog, onHighlight });
+  const callbacksRef = useRef({ onFontSizeDelta, onPaneZoom, onTitleChange, onActivity, onOutput, onSearchResult, onContextMenu, onCommandFinished, onNotify, onFolderChange, onInput, onNotice, onReady, onProgress, onLog, onRecord, onHighlight });
   /** The shell's folder, from its OSC 7 reports; relative paths in its output start there. */
   const folderRef = useRef(startIn);
   const [connectionState, setConnectionState] = useState<ConnectionState>("starting");
@@ -246,6 +250,11 @@ export default function TerminalPane({
   const [logFile, setLogFile] = useState<{ name: string; path: string } | null>(null);
   const [marking, setMarking] = useState(false);
   const stopLogRef = useRef<() => void>(() => undefined);
+  /** The file this pane records to, while it does. */
+  const [recordFile, setRecordFile] = useState<{ name: string; path: string } | null>(null);
+  const stopRecordRef = useRef<() => void>(() => undefined);
+  /** Takes the shell's output and size changes while the pane is recorded. */
+  const recorderRef = useRef<Recorder | null>(null);
   const blockActionsRef = useRef<{ command: () => string; output: () => string; markdown: () => string; rerun: () => void }>({ command: () => "", output: () => "", markdown: () => "", rerun: () => undefined });
   const sectionRef = useRef<HTMLElement | null>(null);
 
@@ -253,7 +262,7 @@ export default function TerminalPane({
   visibleRef.current = visible;
   preferencesRef.current = preferences;
   startInRef.current = startIn;
-  callbacksRef.current = { onFontSizeDelta, onPaneZoom, onTitleChange, onActivity, onOutput, onSearchResult, onContextMenu, onCommandFinished, onNotify, onFolderChange, onInput, onNotice, onReady, onProgress, onLog, onHighlight };
+  callbacksRef.current = { onFontSizeDelta, onPaneZoom, onTitleChange, onActivity, onOutput, onSearchResult, onContextMenu, onCommandFinished, onNotify, onFolderChange, onInput, onNotice, onReady, onProgress, onLog, onRecord, onHighlight };
 
   const theme = useMemo(() => resolveTheme(preferences.themeId, preferences.customThemes), [preferences.customThemes, preferences.themeId]);
   const translucent = isTranslucent(preferences);
@@ -346,6 +355,7 @@ export default function TerminalPane({
     const resizeDisposable = terminal.onResize(({ cols, rows }) => {
       const sessionId = sessionRef.current;
       if (isTauri() && sessionId) void invoke("resize_session", { sessionId, cols, rows }).catch(() => undefined);
+      recorderRef.current?.resize(cols, rows);
     });
     let lastTitle = "";
     const titleDisposable = terminal.onTitleChange((title) => {
@@ -648,6 +658,7 @@ export default function TerminalPane({
           // Ready once xterm has taken the text in; it is drawn on the next frame.
           if (!drawn && drawsText(message.data.chunk)) terminal.write(message.data.chunk, ready);
           else terminal.write(message.data.chunk);
+          recorderRef.current?.output(message.data.chunk);
           if (!visibleRef.current) callbacksRef.current.onActivity();
           callbacksRef.current.onOutput?.();
         } else if (message.event === "exit") {
@@ -864,6 +875,46 @@ export default function TerminalPane({
       callbacksRef.current.onLog?.(started.path);
     };
 
+    // Recording to an asciinema file: Rust keeps the file, as for a log, and this side sends
+    // it the shell's output with its timing.
+    let recording: { id: number; recorder: Recorder } | undefined;
+    const stopRecording = () => {
+      if (!recording) return;
+      const { id, recorder } = recording;
+      recording = undefined;
+      recorderRef.current = null;
+      recorder.stop();
+      void invoke("stop_log", { id }).catch(() => undefined);
+      if (!disposed) setRecordFile(null);
+      callbacksRef.current.onRecord?.(null);
+    };
+    stopRecordRef.current = stopRecording;
+    const startRecording = async (name: string) => {
+      if (recording || !isTauri()) return;
+      const started = await invoke<{ id: number; path: string } | null>("start_log", { name, recording: true })
+        .catch((error: unknown) => {
+          callbacksRef.current.onNotice?.(String(error));
+          return null;
+        });
+      if (!started) return;
+      if (disposed || recording) {
+        void invoke("stop_log", { id: started.id }).catch(() => undefined);
+        return;
+      }
+      // It plays from what the pane shows now.
+      const screen = serializer.serialize({ scrollback: 0, excludeModes: true });
+      const recorder = startRecorder({ cols: terminal.cols, rows: terminal.rows, title: name, screen }, (text) => {
+        void invoke("append_log", { id: started.id, text }).catch((error: unknown) => {
+          stopRecording();
+          callbacksRef.current.onNotice?.(String(error));
+        });
+      });
+      recording = { id: started.id, recorder };
+      recorderRef.current = recorder;
+      setRecordFile({ name: folderParts(started.path).name, path: started.path });
+      callbacksRef.current.onRecord?.(started.path);
+    };
+
     screenRef.current = () => serializer.serialize({ scrollback: 1_000, excludeAltBuffer: true, excludeModes: true });
 
     const unregister = registerPane(paneId, {
@@ -873,6 +924,9 @@ export default function TerminalPane({
       startLog: (name: string) => void startLogging(name),
       stopLog: stopLogging,
       logging: () => log !== undefined,
+      startRecording: (name: string) => void startRecording(name),
+      stopRecording,
+      recording: () => recording !== undefined,
       copy,
       paste,
       selectAll: () => terminal.selectAll(),
@@ -934,6 +988,7 @@ export default function TerminalPane({
 
     return () => {
       stopLogging();
+      stopRecording();
       highlights.dispose();
       leaveMark();
       host.removeEventListener("mousedown", leaveMark, true);
@@ -1171,6 +1226,13 @@ export default function TerminalPane({
           <span className="terminal__log-dot" aria-hidden="true" />
           <span className="terminal__log-name">{logFile.name}</span>
           <button type="button" title="Stop logging" aria-label="Stop logging" onClick={() => { stopLogRef.current(); terminalRef.current?.focus(); }}><X size={12} strokeWidth={2} /></button>
+        </div>
+      )}
+      {recordFile && (
+        <div className={`terminal__chip terminal__log ${logFile ? "terminal__log--second" : ""}`} role="status" title={`Recording to ${recordFile.path}`} onMouseDown={(event) => event.stopPropagation()}>
+          <span className="terminal__log-dot" aria-hidden="true" />
+          <span className="terminal__log-name">{recordFile.name}</span>
+          <button type="button" title="Stop recording" aria-label="Stop recording" onClick={() => { stopRecordRef.current(); terminalRef.current?.focus(); }}><X size={12} strokeWidth={2} /></button>
         </div>
       )}
       {block && (

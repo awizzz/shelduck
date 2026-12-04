@@ -259,6 +259,7 @@ The terminal finds the interpreter next to its own executable. `scripts/build-si
 | `components/FindEverywhere.tsx` | Find in every tab: every pane's buffer searched line by line, results grouped by tab. |
 | `savedCommands.ts` | Saved commands: checks on what comes back from storage, the `{{blanks}}` asked for before one runs, and the input that runs it. |
 | `paneLog.ts` | Logging a pane: finished lines read from xterm.js's buffer, a second at a time. |
+| `recording.ts`, `components/RecordingPlayer.tsx` | Recording a pane as an asciinema file (asciicast v2: what the shell printed, with its timing), reading versions 1 to 3, and playing one back in a pane of its own. The file is written by `save.rs`, like a log. |
 | `screens.ts` | Each pane's last screen in IndexedDB, for restored sessions. |
 | `background.ts`, `components/BackgroundImage.tsx` | The background image: the file kept in IndexedDB as it was chosen, how much of it shows around and behind the terminal, the layer that draws it and its preview in Settings. |
 | `webgl.ts` | Loading xterm.js's WebGL renderer, and two corrections to what it draws on a see-through terminal. |

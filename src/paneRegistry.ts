@@ -50,6 +50,10 @@ export interface PaneHandle {
   startLog: (name: string) => void;
   stopLog: () => void;
   logging: () => boolean;
+  /** Asks where, then records what the pane prints, with its timing, as an asciinema file. */
+  startRecording: (name: string) => void;
+  stopRecording: () => void;
+  recording: () => boolean;
 }
 
 const panes = new Map<string, PaneHandle>();

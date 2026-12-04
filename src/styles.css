@@ -494,6 +494,7 @@ kbd { font: inherit; }
 .terminal__log { top: 8px; right: 18px; opacity: 0.7; transition: opacity var(--dur-1); }
 .terminal__locked { bottom: 8px; right: 18px; gap: 6px; padding: 2px 8px; color: var(--text-2); pointer-events: none; }
 .terminal__log:hover, .terminal__log:focus-within { opacity: 1; }
+.terminal__log--second { top: 40px; }
 .terminal__mark { bottom: 12px; left: 50%; max-width: calc(100% - 32px); padding: 4px 10px; color: var(--text); transform: translateX(-50%); pointer-events: none; }
 .terminal__mark kbd { padding: 0 5px; border-radius: var(--radius-s); background: var(--hover-strong); color: var(--text-2); font-size: 10px; }
 .terminal__log-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); animation: log-pulse 2s ease-in-out infinite; }
@@ -1344,3 +1345,19 @@ kbd { font: inherit; }
 .resize-edges__edge--southeast { bottom: 0; right: 0; cursor: nwse-resize; }
 .resize-edges__edge--northeast { top: 0; right: 0; cursor: nesw-resize; }
 .resize-edges__edge--southwest { bottom: 0; left: 0; cursor: nesw-resize; }
+
+/* A recording played back in a pane: the recording at its own size, a bar of controls under it. */
+.player { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; outline: none; }
+.player__view { display: grid; place-items: center; overflow: hidden; cursor: pointer; }
+.player__stage { transform-origin: center; pointer-events: none; }
+/* Nothing scrolls in a recording, and the view behind it has the theme's background already. */
+.player .xterm .scrollbar { display: none; }
+.player .xterm-viewport { background: none !important; }
+.player__bar { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 10px; border-top: 1px solid var(--line); background: var(--chrome); color: var(--text-2); font-size: 12px; }
+.player:focus-visible .player__bar { box-shadow: inset 0 2px 0 var(--accent); }
+.player__time { flex: none; font-family: var(--mono-font); font-variant-numeric: tabular-nums; }
+.player__track { flex: 1 1 80px; min-width: 40px; height: 3px; margin: 0 6px; border-radius: 2px; background: var(--line-strong); overflow: hidden; }
+.player__track > div { height: 100%; background: var(--accent); }
+.player__speed { flex: none; min-width: 34px; height: 24px; border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: none; color: var(--text); font: inherit; font-family: var(--mono-font); cursor: pointer; }
+.player__speed:hover { background: var(--hover); }
+.player__name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-3); }

@@ -57,7 +57,9 @@ function persistLayout(node: LayoutNode, panes: ReadonlyMap<string, TerminalPane
 }
 
 /** Tabs as they are saved: names, colors, splits, and the profile and folder of each pane. */
-export function snapshotOf(tabs: TerminalTab[], activeTabId: string, extras: Extras = {}): SessionSnapshot {
+export function snapshotOf(all: TerminalTab[], activeTabId: string, extras: Extras = {}): SessionSnapshot {
+  // A recording being played back isn't a shell to start again.
+  const tabs = all.filter((tab) => !tab.panes.some((pane) => pane.playback));
   return {
     version: 3,
     activeTabIndex: Math.max(0, tabs.findIndex((tab) => tab.id === activeTabId)),

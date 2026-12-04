@@ -2,9 +2,11 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, ProgressBarStatus } from "@tauri-apps/api/window";
-import { AppWindow, ArrowDownToLine, FileCode, FileDown, FolderOpen, Maximize2, SquareTerminal as TerminalSquare, ArrowLeftRight, ArrowUpToLine, ClipboardCheck, ClipboardPaste, Columns2, Combine, Copy, CopyPlus, Equal, Eraser, Eye, EyeOff, Globe, Hourglass, Keyboard, Lock, LockOpen, Minus, Monitor, Palette, PanelTopClose, Pencil, Pin, PinOff, Plus, LayoutPanelTop, Radio, Rows2, Save, ScrollText, Search, Settings2, ShieldCheck, Undo2, SquareArrowOutUpRight, SquareX, TextCursorInput, TextSelect, X, ZoomIn, ZoomOut } from "lucide-react";
+import { AppWindow, ArrowDownToLine, FileCode, FileDown, FolderOpen, Maximize2, SquareTerminal as TerminalSquare, ArrowLeftRight, ArrowUpToLine, ClipboardCheck, ClipboardPaste, Columns2, Combine, Copy, CopyPlus, Equal, Eraser, Eye, EyeOff, Globe, Hourglass, Keyboard, Lock, LockOpen, Minus, Monitor, Palette, PanelTopClose, Pencil, Pin, PinOff, Play, Plus, LayoutPanelTop, Radio, Rows2, Save, ScrollText, Search, Settings2, ShieldCheck, Undo2, SquareArrowOutUpRight, SquareX, TextCursorInput, TextSelect, Video, X, ZoomIn, ZoomOut } from "lucide-react";
 import Titlebar, { tabTitle } from "./components/Titlebar";
 import TerminalPane, { type FinishedCommand } from "./components/TerminalPane";
+import RecordingPlayer from "./components/RecordingPlayer";
+import { parseCast } from "./recording";
 import { finishedMessage, notify } from "./notify";
 import UpdateBanner from "./components/UpdateBanner";
 import { automaticCheckDue, checkForUpdate, dismiss as dismissUpdate, isDismissed, markChecked, type UpdateInfo } from "./updates";
@@ -1228,6 +1230,55 @@ export default function App() {
     pane.startLog(`${tab ? tabTitle(tab) : "Shelduck"} ${stamp}`);
   }, [nativeHost]);
 
+  /** Panes being recorded, by id. */
+  const [recording, setRecording] = useState<ReadonlySet<string>>(() => new Set());
+  const paneRecorded = useCallback((paneId: string, path: string | null) => {
+    setRecording((current) => {
+      const next = new Set(current);
+      if (path) next.add(paneId);
+      else next.delete(paneId);
+      return next;
+    });
+    setNotice(path ? `Recording to ${folderParts(path).name}` : "Stopped recording");
+  }, []);
+
+  /** Starts recording the pane in front to an asciinema file the user picks, or stops. */
+  const toggleRecording = useCallback(() => {
+    const tab = tabsRef.current.find((candidate) => candidate.id === activeTabIdRef.current);
+    const pane = getPane(tab?.activePaneId);
+    if (!pane) return;
+    if (pane.recording()) return pane.stopRecording();
+    if (!nativeHost) {
+      setNotice("Recordings are written from the desktop app");
+      return;
+    }
+    const stamp = new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "h");
+    pane.startRecording(`${tab ? tabTitle(tab) : "Shelduck"} ${stamp}`);
+  }, [nativeHost]);
+
+  const recordingInputRef = useRef<HTMLInputElement>(null);
+  /** Opens a recording in a tab of its own, which plays it. */
+  const playRecording = useCallback(async (file: File) => {
+    if (file.size > 64 * 1024 * 1024) {
+      setNotice("This recording is too large to play");
+      return;
+    }
+    let cast;
+    try {
+      cast = parseCast(await file.text());
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error));
+      return;
+    }
+    const profile = resolveProfile(undefined);
+    if (!profile) return;
+    const name = file.name.replace(/\.cast$/i, "");
+    const tab = makeTab(profile);
+    const next: TerminalTab = { ...tab, title: name, customTitle: name, panes: tab.panes.map((pane) => ({ ...pane, playback: { name, cast } })) };
+    setTabs((current) => [...current, next]);
+    setActiveTabId(next.id);
+  }, [resolveProfile]);
+
   const markActivity = useCallback((tabId: string) => {
     if (tabId === activeTabIdRef.current) return;
     setActivity((current) => current.has(tabId) ? current : new Set([...current, tabId]));
@@ -1606,7 +1657,9 @@ export default function App() {
       { id: "read-only", group: "Panes", label: activePane?.readOnly ? "Unlock pane" : "Make pane read-only", icon: activePane?.readOnly ? <LockOpen size={15} /> : <Lock size={15} />, keywords: "lock protect input keys", run: toggleReadOnly },
       { id: "open-folder", group: "Terminal", label: `Open this folder in ${fileManagerName}`, detail: activePane?.cwd ? folderParts(activePane.cwd).name : undefined, icon: <FolderOpen size={15} />, keywords: "explorer directory cwd", run: openPaneFolder },
       { id: "save-html", group: "Terminal", label: "Save output as a web page…", icon: <FileCode size={15} />, keywords: "export html colors report", run: () => saveOutput("html") },
-      { id: "log-output", group: "Terminal", label: logging.has(activePane?.id ?? "") ? "Stop logging" : "Log output to a file…", icon: <ScrollText size={15} />, keywords: "record transcript script session", run: toggleLog },
+      { id: "log-output", group: "Terminal", label: logging.has(activePane?.id ?? "") ? "Stop logging" : "Log output to a file…", icon: <ScrollText size={15} />, keywords: "transcript script session text", run: toggleLog },
+      { id: "record-pane", group: "Terminal", label: recording.has(activePane?.id ?? "") ? "Stop recording" : "Record pane…", icon: <Video size={15} />, keywords: "asciinema cast demo video capture", run: toggleRecording },
+      { id: "play-recording", group: "Terminal", label: "Play a recording…", icon: <Play size={15} />, keywords: "asciinema cast replay open", run: () => recordingInputRef.current?.click() },
       { id: "save-last-output", group: "Terminal", label: "Save last command output to a file…", icon: <FileDown size={15} />, keywords: "export log result", run: () => saveOutput("last") },
       ...recentFolders.map((folder): PaletteCommand => ({ id: `recent-${folder}`, group: "Recent folders", label: `Open a tab in ${folderParts(folder).name}`, detail: folderParts(folder).parent, icon: <FolderOpen size={15} />, keywords: `recent folder cd ${folder}`, run: () => openNewTab(undefined, folder) })),
       { id: "zoom-in", group: "View", label: "Zoom in", icon: <ZoomIn size={15} />, shortcut: keys.zoomIn, run: () => adjustFontSize(1) },
@@ -1623,7 +1676,7 @@ export default function App() {
       { id: "keyboard", group: "App", label: "Keyboard shortcuts", icon: <Keyboard size={15} />, keywords: "keybindings", run: () => openSettings("keyboard") },
       { id: "profiles", group: "App", label: "Profile settings", icon: <Monitor size={15} />, keywords: "shells wsl ssh custom default", run: () => openSettings("profiles") },
     ];
-  }, [activePane?.id, activeTab, adjustFontSize, closeActivePane, closeTab, copyLastOutput, cycleTab, duplicateTab, shiftActiveTab, jumpToCommand, keys, openAsAdmin, openNewTab, openSavedWorkspace, openSearch, saveTabsAsWorkspace, workspaces, openSettings, preferences.customThemes, preferences.tabDensity, profiles, removeTabs, resolveProfile, setTabColor, splitActive, toggleBroadcast, togglePaneZoom, watchTab, runSavedCommand, preferences.savedCommands, saveOutput, recentFolders, logging, toggleLog, togglePin, movePaneToNewTab, evenOutPanes, swapActivePane, broadcastAll, toggleBroadcastAll, openPaneFolder, toggleReadOnly, reopenClosedTab, zoomPane]);
+  }, [activePane?.id, activeTab, adjustFontSize, closeActivePane, closeTab, copyLastOutput, cycleTab, duplicateTab, shiftActiveTab, jumpToCommand, keys, openAsAdmin, openNewTab, openSavedWorkspace, openSearch, saveTabsAsWorkspace, workspaces, openSettings, preferences.customThemes, preferences.tabDensity, profiles, removeTabs, resolveProfile, setTabColor, splitActive, toggleBroadcast, togglePaneZoom, watchTab, runSavedCommand, preferences.savedCommands, saveOutput, recentFolders, logging, recording, toggleRecording, toggleLog, togglePin, movePaneToNewTab, evenOutPanes, swapActivePane, broadcastAll, toggleBroadcastAll, openPaneFolder, toggleReadOnly, reopenClosedTab, zoomPane]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -1790,6 +1843,7 @@ export default function App() {
       { id: "read-only", label: activePane?.readOnly ? "Unlock pane" : "Make read-only", icon: activePane?.readOnly ? <LockOpen size={15} /> : <Lock size={15} />, run: toggleReadOnly },
       { id: "open-folder", label: `Open folder in ${fileManagerName}`, icon: <FolderOpen size={15} />, disabled: !activePane?.cwd, run: openPaneFolder },
       { id: "log-output", label: logging.has(activePane?.id ?? "") ? "Stop logging" : "Log output to a file…", icon: <ScrollText size={15} />, run: toggleLog },
+      { id: "record-pane", label: recording.has(activePane?.id ?? "") ? "Stop recording" : "Record pane…", icon: <Video size={15} />, run: toggleRecording },
       "separator",
       { id: "find", label: "Find…", icon: <Search size={15} />, shortcut: keys.find, run: openSearch },
       { id: "split-right", label: "Split right", icon: <Columns2 size={15} />, shortcut: keys.splitVertical, disabled: full, run: () => splitActive("vertical") },
@@ -1817,6 +1871,11 @@ export default function App() {
   const tabsOnSide = preferences.tabPosition === "side" && !isQuickTerminal;
   return (
     <main className={`app ${ready ? "is-ready" : ""} ${tabsOnSide ? "tabs-side" : ""}`} data-quick={isQuickTerminal ? quickMotion : undefined}>
+      <input ref={recordingInputRef} hidden type="file" accept=".cast" onChange={(event) => {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+        if (file) void playRecording(file);
+      }} />
       {nativeHost && !isWindows && !isQuickTerminal && <ResizeEdges />}
       {drawn.backgroundMode === "image" && backgroundUrl && <BackgroundImage url={backgroundUrl} look={drawn} />}
       <Titlebar
@@ -1875,6 +1934,15 @@ export default function App() {
                           {pane.cwd && <span className="pane__folder">{folderParts(pane.cwd).name}</span>}
                         </div>
                       )}
+                      {pane.playback ? (
+                        <RecordingPlayer
+                          cast={pane.playback.cast}
+                          name={pane.playback.name}
+                          preferences={lookOf(pane.profile.id)}
+                          focused={focused}
+                          onFocus={() => setActivePane(tab.id, pane.id)}
+                        />
+                      ) : (
                       <TerminalPane
                         paneId={pane.id}
                         profile={pane.profile}
@@ -1899,6 +1967,7 @@ export default function App() {
                           changedScreensRef.current.add(pane.id);
                         }}
                         onLog={(path) => paneLogged(pane.id, path)}
+                        onRecord={(path) => paneRecorded(pane.id, path)}
                         onHighlight={(highlight, line) => highlightSeen(tab.id, highlight, line)}
                         onCommandFinished={(command) => commandFinished(tab.id, command)}
                         onNotify={(title, body) => programNotification(tab.id, title, body)}
@@ -1911,6 +1980,7 @@ export default function App() {
                         onContextMenu={(x, y) => { setActivePane(tab.id, pane.id); setMenu({ kind: "terminal", x, y }); }}
                         onClose={() => closePane(tab.id, pane.id)}
                       />
+                      )}
                     </div>
                   );
                 })}

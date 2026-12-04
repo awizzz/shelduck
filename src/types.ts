@@ -1,3 +1,4 @@
+import type { Cast } from "./recording";
 import type { TerminalTheme } from "./themes";
 import type { LayoutNode } from "./layout";
 
@@ -276,6 +277,8 @@ export interface TerminalPaneModel {
   title?: string;
   /** Points added to the font size for this pane alone. Not saved. */
   fontDelta?: number;
+  /** A recording the pane plays back instead of running a shell. Not saved. */
+  playback?: { name: string; cast: Cast };
 }
 
 export type TabWatch = "output" | "silence";
