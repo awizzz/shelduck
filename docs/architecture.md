@@ -35,7 +35,8 @@ scripts/             sidecar build, icon font subset, preview recording, theme g
 | `integration.rs` | Shell integration for PowerShell, Git Bash, WSL, and bash and zsh on Linux: the arguments that load Shelduck's script into each one, and the scripts written to disk. Zsh reads its script as `.zshenv` through `ZDOTDIR`, and the script puts the user's `ZDOTDIR` back before their own files run. |
 | `launcher.rs` | The folder a launch asks for (`shelduck C:\Projects`), the File Explorer menu entries, and the `shelduck` command on the user's PATH. |
 | `elevation.rs` | Admin windows: whether this copy runs elevated, starting an elevated copy through UAC, and building the main window, with web data of its own in an admin copy. |
-| `save.rs` | Saving a pane's output to a text file the user picks, at once or as a log that grows until it's stopped. |
+| `save.rs` | Saving a pane's output to a text file the user picks, at once or as a log that grows until it's stopped, or as an asciinema recording. |
+| `history.rs` | The commands the shells kept in their own history files (the Shelduck shell, PowerShell, bash, zsh, fish), read from the end of each, for the palette's history. |
 | `sync.rs` | Settings sync: the file dialog to pick the file, and reading and writing it (through a temporary file, so a sync client never uploads half of it). |
 | `tray.rs` | The notification area icon, while the quick terminal keeps the app running without a window. |
 | `quick.rs` | The quick terminal: its global shortcut, registered on a thread of its own, and the window that drops down from the top of the screen. |
@@ -117,7 +118,9 @@ The same app builds for Linux with WebKitGTK and openpty. What only Windows has 
 
 ### Command blocks
 
-With shell integration, each command has three OSC 133 marks: its prompt (A), the start of its output (C) and its end (D). Moving the pointer over a pane finds the finished command whose lines are under it, draws a thin line along them and shows three actions. The command itself isn't marked, so it's read back from the last line before its output, without the prompt (`commandOnPromptLine` knows Shelduck's, PowerShell's, cmd's and bash's).
+With shell integration, each command has three OSC 133 marks: its prompt (A), the start of its output (C) and its end (D). Moving the pointer over a pane finds the finished command whose lines are under it, draws a thin line along them and shows three actions. The command shown there is read back from the last line before its output, without the prompt (`commandOnPromptLine` knows Shelduck's, PowerShell's, cmd's and bash's).
+
+For the command history, the shells say exactly what was typed. The Shelduck shell, PowerShell and zsh send the line with OSC 633;E before C, the way VS Code reads it: backslashes, semicolons and control characters escaped as `\xHH`. Bash marks the end of its prompt with OSC 133;B instead, and the pane reads the screen from there to the cursor when C comes.
 
 ### Pane logs
 
@@ -261,6 +264,7 @@ The terminal finds the interpreter next to its own executable. `scripts/build-si
 | `paneLog.ts` | Logging a pane: finished lines read from xterm.js's buffer, a second at a time. |
 | `recording.ts`, `components/RecordingPlayer.tsx` | Recording a pane as an asciinema file (asciicast v2: what the shell printed, with its timing), reading versions 1 to 3, and playing one back in a pane of its own. The file is written by `save.rs`, like a log. |
 | `screens.ts` | Each pane's last screen in IndexedDB, for restored sessions. |
+| `history.ts` | The command history the palette searches: each command run in a pane, once, newest first, with its folder and shell, in local storage. The shells report the line as typed (OSC 633;E) or mark where the prompt ends (OSC 133;B). |
 | `background.ts`, `components/BackgroundImage.tsx` | The background image: the file kept in IndexedDB as it was chosen, how much of it shows around and behind the terminal, the layer that draws it and its preview in Settings. |
 | `webgl.ts` | Loading xterm.js's WebGL renderer, and two corrections to what it draws on a see-through terminal. |
 | `tabWatch.ts` | Watching a tab for output or for silence. |

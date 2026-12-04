@@ -116,6 +116,7 @@ export interface KeybindingPreferences {
   renameTab: string;
   moveTabLeft: string;
   moveTabRight: string;
+  searchHistory: string;
 }
 
 /** Where new shells start when they have no folder of their own. */
@@ -179,6 +180,8 @@ export interface AppearancePreferences {
   /** PowerShell, Git Bash and WSL get a script that marks their commands. */
   shellIntegration: boolean;
   restoreSession: boolean;
+  /** Commands run in any pane are kept for the palette's history. */
+  keepHistory: boolean;
   /** Restored panes show what they last printed. */
   restoreScreens: boolean;
   /** An SSH connection that drops (ssh exits with 255) starts again after a countdown. */

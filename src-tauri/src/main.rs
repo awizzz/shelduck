@@ -6,6 +6,7 @@ mod defterm;
 mod elevation;
 mod files;
 mod former;
+mod history;
 mod integration;
 mod launcher;
 mod platform;
@@ -193,6 +194,7 @@ fn main() {
             save::start_log,
             save::append_log,
             save::stop_log,
+            history::shell_history,
             sync::choose_sync_file,
             sync::read_sync_file,
             sync::write_sync_file,

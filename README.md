@@ -151,6 +151,7 @@ deploy production eu
 - **Type in every pane at once.** `Ctrl+Shift+B` sends what you type to all the panes of a tab, and Type in every tab, in the palette, to every tab of the window, to run the same command on several servers or shells. A colored outline shows when it's on.
 - **Every command is a block.** Point at a finished command to see how long it took, copy it, copy its output or both as Markdown, or run it again.
 - **Find in every tab** (`Ctrl+Shift+Alt+F`), save a pane's output to a text file or a web page with its colors from its right-click menu, or log everything it prints to a file until you stop.
+- **One history for every shell.** The commands you run in the Shelduck shell, PowerShell, Git Bash, WSL, bash, zsh and SSH sessions land in one list, with the folder and the shell they ran in. `Ctrl+Shift+H` searches it: `Enter` runs a command again in the pane in front, `Shift+Enter` types it without running. It starts with what your shells' own history files hold, stays on your computer, and skips a command typed after a space.
 - **Record a pane** as an asciinema `.cast` file, with its timing, to share a demo or a bug. Play a recording opens one in a tab of its own: `Space` pauses, and long pauses are shortened. The file plays on asciinema.org and with `asciinema play` too.
 - **Watch a tab.** Get a notification when a tab you're not looking at prints something, or when a long job has been quiet for 30 seconds.
 - **Highlights.** Words like `error` or `FAILED` stand out in color in every pane, with a mark by the scrollbar, and can notify you when they show up in another tab.
@@ -178,6 +179,7 @@ deploy production eu
 | Zoom the pane in front | `Ctrl+Shift+Z` |
 | Find in every tab | `Ctrl+Shift+Alt+F` |
 | Switch to a tab | `Ctrl+Shift+Space` |
+| Search the commands you ran, in every shell | `Ctrl+Shift+H` |
 | Mark mode (select with the keyboard) | `Ctrl+Shift+M` |
 | Pause the command in front (Shelduck shell) | `Ctrl+Z` |
 | Reopen the tab closed last | `Ctrl+Shift+Alt+T` |

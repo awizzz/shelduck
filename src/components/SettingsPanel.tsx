@@ -43,6 +43,7 @@ interface SettingsPanelProps {
   onClose: () => void;
   onReset: () => void;
   onClearSession: () => void;
+  onClearHistory: () => void;
   /** Called after a custom profile was added, changed or removed. */
   onProfilesChanged: () => Promise<void>;
   /** What Windows offers to open the app in a folder; null outside the desktop app. */
@@ -643,7 +644,7 @@ function CustomProfilesGroup({ profiles, defaultProfileId, onDefaultRemoved, onP
   );
 }
 
-export default function SettingsPanel({ open, initialPage, profiles, preferences, onChange, onClose, onReset, onClearSession, onProfilesChanged, launchers, defaultTerminal, onDefaultTerminalChange, administrator = false, workspaces, onWorkspacesChange, quickTerminalProblem = null, sync, backdrop }: SettingsPanelProps) {
+export default function SettingsPanel({ open, initialPage, profiles, preferences, onChange, onClose, onReset, onClearSession, onClearHistory, onProfilesChanged, launchers, defaultTerminal, onDefaultTerminalChange, administrator = false, workspaces, onWorkspacesChange, quickTerminalProblem = null, sync, backdrop }: SettingsPanelProps) {
   const [page, setPage] = useState<SettingsPage>("appearance");
   const [query, setQuery] = useState("");
   const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
@@ -1279,6 +1280,14 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                   </Row>
                   <Row label="Saved tab layout">
                     <button className="button" type="button" onClick={() => { onClearSession(); setMessage({ tone: "info", text: "Saved layout cleared." }); }}>Clear</button>
+                  </Row>
+                </Group>
+                <Group title="Command history" description={`The commands run in every pane, whatever the shell, to search and run again with ${preferences.keybindings.searchHistory || "the command palette"}. Kept on this ${COMPUTER} only; a command typed after a space stays out.`}>
+                  <Row label="Keep a history of commands">
+                    <Switch label="Keep a history of commands" checked={preferences.keepHistory} onChange={(value) => patch("keepHistory", value)} />
+                  </Row>
+                  <Row label="History">
+                    <button className="button" type="button" onClick={() => { onClearHistory(); setMessage({ tone: "info", text: "History cleared. Your shells' own history files are left as they are." }); }}>Clear</button>
                   </Row>
                 </Group>
               </section>}

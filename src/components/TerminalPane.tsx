@@ -9,7 +9,7 @@ import type { WebglAddon } from "@xterm/addon-webgl";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { ClipboardAddon, type IClipboardProvider } from "@xterm/addon-clipboard";
 import { SerializeAddon } from "@xterm/addon-serialize";
-import { adjacentPrompt, commandOnPromptLine, joinLines } from "../commandMarks";
+import { adjacentPrompt, commandOnPromptLine, decodeCommandLine, joinLines } from "../commandMarks";
 import { ClipboardCheck, Copy, FileText, Lock, RotateCcw, X } from "lucide-react";
 import { openExternal } from "../external";
 import { folderFromReport } from "../folders";
@@ -86,6 +86,8 @@ interface TerminalPaneProps {
 /** A command that ran between shell-integration marks (OSC 133;C and 133;D). */
 export interface FinishedCommand {
   command: string;
+  /** The command line as typed, when the shell reports it or the screen shows where it starts. */
+  line?: string;
   code: number | null;
   seconds: number;
 }
@@ -365,8 +367,33 @@ export default function TerminalPane({
       callbacksRef.current.onTitleChange(clean);
     });
 
-    // Shell integration (OSC 133): A starts a prompt, C the command's output, D;code its end.
-    let running: { command: string; startedAt: number } | null = null;
+    // Shell integration (OSC 133): A starts a prompt, B ends it, C starts the command's
+    // output, D;code ends it. OSC 633;E gives the command line as typed.
+    let running: { command: string; line?: string; startedAt: number } | null = null;
+    let typedLine: string | undefined;
+    let commandStart: { marker: IMarker; x: number } | undefined;
+    const forgetCommandStart = () => {
+      commandStart?.marker.dispose();
+      commandStart = undefined;
+    };
+    /** What was typed after the prompt, read from the screen: from the B mark to the cursor. */
+    const lineOnScreen = () => {
+      if (!commandStart || commandStart.marker.isDisposed) return undefined;
+      const buffer = terminal.buffer.active;
+      const cursor = buffer.baseY + buffer.cursorY;
+      // The cursor is on the output's first line by now, or still on the command's.
+      const last = buffer.cursorX === 0 ? cursor - 1 : cursor;
+      const first = commandStart.marker.line;
+      if (last < first) return undefined;
+      return joinLines(Array.from({ length: last - first + 1 }, (_, index) => {
+        const line = buffer.getLine(first + index);
+        return { text: line?.translateToString(true, index === 0 ? commandStart!.x : 0) ?? "", wrapped: line?.isWrapped ?? false };
+      })).trimEnd() || undefined;
+    };
+    const typedCommand = terminal.parser.registerOscHandler(633, (data) => {
+      if (data.startsWith("E;")) typedLine = decodeCommandLine(data.slice(2).split(";")[0] ?? "");
+      return true;
+    });
     const commands: MarkedCommand[] = [];
     const remember = (command: MarkedCommand) => {
       commands.push(command);
@@ -380,11 +407,19 @@ export default function TerminalPane({
       const [mark, code] = data.split(";");
       const cursorMarker = () => terminal.registerMarker(0);
       if (mark === "A") {
+        typedLine = undefined;
+        forgetCommandStart();
         remember({ prompt: cursorMarker() });
         // Back at the prompt, whatever reported progress is over, even if it never said so.
         if (progress) reportProgress(null);
+      } else if (mark === "B") {
+        forgetCommandStart();
+        commandStart = { marker: cursorMarker(), x: terminal.buffer.active.cursorX };
       } else if (mark === "C") {
-        running = { command: lastTitle, startedAt: Date.now() };
+        // Spaces in front are kept: a command typed that way stays out of the history.
+        running = { command: lastTitle, line: typedLine?.trimEnd() || lineOnScreen(), startedAt: Date.now() };
+        typedLine = undefined;
+        forgetCommandStart();
         const current = commands.at(-1);
         if (current && !current.output && !current.end) Object.assign(current, { output: cursorMarker(), startedAt: running.startedAt });
         else remember({ output: cursorMarker(), startedAt: running.startedAt });
@@ -404,6 +439,7 @@ export default function TerminalPane({
         if (running) {
           callbacksRef.current.onCommandFinished({
             command: running.command,
+            line: running.line,
             code: Number.isFinite(parsed) ? parsed : null,
             seconds: (Date.now() - running.startedAt) / 1000,
           });
@@ -999,6 +1035,8 @@ export default function TerminalPane({
       resizeDisposable.dispose();
       titleDisposable.dispose();
       integration.dispose();
+      typedCommand.dispose();
+      forgetCommandStart();
       notification.dispose();
       titledNotification.dispose();
       folderReport.dispose();

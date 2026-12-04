@@ -1361,3 +1361,7 @@ kbd { font: inherit; }
 .player__speed { flex: none; min-width: 34px; height: 24px; border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: none; color: var(--text); font: inherit; font-family: var(--mono-font); cursor: pointer; }
 .player__speed:hover { background: var(--hover); }
 .player__name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-3); }
+
+/* Commands from the history read as code. */
+.palette--code .palette__label { font-family: var(--mono-font); font-size: 12.5px; }
+.palette--code .palette__label small { font-family: var(--ui-font); font-size: 12px; }

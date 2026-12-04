@@ -22,8 +22,15 @@ if [[ -o interactive ]]; then
     builtin printf '\e]7;file://%s%s\a' "${HOST:-localhost}" "${PWD//\%/%25}"
     builtin printf '\e]133;A\a'
   }
+  # The command line as typed (OSC 633;E), with what would end or split the sequence escaped.
   __shelduck_preexec() {
-    builtin printf '\e]133;C\a'
+    local line=${1//\\/\\\\}
+    line=${line//;/\\x3b}
+    line=${line//$'\n'/\\x0a}
+    line=${line//$'\r'/\\x0d}
+    line=${line//$'\a'/\\x07}
+    line=${line//$'\e'/\\x1b}
+    builtin printf '\e]633;E;%s\a\e]133;C\a' "$line"
   }
   autoload -Uz add-zsh-hook
   add-zsh-hook precmd __shelduck_precmd

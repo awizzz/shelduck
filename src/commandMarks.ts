@@ -22,6 +22,11 @@ export function joinLines(lines: ReadonlyArray<{ text: string; wrapped: boolean 
   return text.replace(/\s+$/, "");
 }
 
+/** A command line sent with OSC 633;E: `\\` is a backslash, `\xHH` a character by its code. */
+export function decodeCommandLine(value: string): string {
+  return value.replace(/\\(?:x([0-9a-fA-F]{2})|\\)/g, (_, hex: string | undefined) => hex ? String.fromCharCode(Number.parseInt(hex, 16)) : "\\");
+}
+
 /**
  * The command typed on a prompt line, without the prompt: Shelduck's `❯`, PowerShell's
  * `PS C:\…>`, cmd's `C:\…>` and bash's `user@host:~$`. Empty when the line holds
