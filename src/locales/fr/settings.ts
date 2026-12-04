@@ -487,6 +487,28 @@ const settings: Record<string, string> = {
   "There's no X display to listen to the shortcut on.": "Aucun écran X sur lequel écouter le raccourci.",
   "Your desktop doesn't let apps have a global shortcut. KDE Plasma 6 and GNOME 48 or later do.": "Votre bureau ne permet pas aux applications d’avoir un raccourci global. KDE Plasma 6 et GNOME 48 ou plus récent le permettent.",
   "The quick terminal isn't available on this system yet.": "Le terminal rapide n’est pas encore disponible sur ce système.",
+
+  // The account, sync through it, and usage counts.
+  "Signed in with GitHub": "Connecté avec GitHub",
+  "Sign out": "Se déconnecter",
+  "Delete my account": "Supprimer mon compte",
+  "Your synced settings and the extensions you published are deleted from Shelduck's service. What's on this computer stays.": "Vos paramètres synchronisés et les extensions que vous avez publiées sont supprimés du service de Shelduck. Ce qui est sur cet ordinateur reste.",
+  "Delete everything": "Tout supprimer",
+  "Delete…": "Supprimer…",
+  "Type this code on GitHub": "Tapez ce code sur GitHub",
+  "GitHub's page is open in your browser. Shelduck waits here until you say yes there.": "La page de GitHub est ouverte dans votre navigateur. Shelduck attend ici que vous acceptiez là-bas.",
+  "Open GitHub": "Ouvrir GitHub",
+  "Sign in to keep your settings in step on every computer, and to publish extensions. Shelduck learns your GitHub name and picture, nothing else.": "Connectez-vous pour garder les mêmes paramètres sur tous vos ordinateurs, et pour publier des extensions. Shelduck ne connaît que votre nom et votre photo GitHub, rien d’autre.",
+  "Sign in with GitHub": "Se connecter avec GitHub",
+  "Account": "Compte",
+  "Sign in from the main window.": "Connectez-vous depuis la fenêtre principale.",
+  "Sync settings with this account": "Synchroniser les paramètres avec ce compte",
+  "Themes, fonts, shortcuts, saved commands and the rest, the same on every computer you sign in on. What belongs to one computer stays on it.": "Thèmes, polices, raccourcis, commandes enregistrées et le reste, identiques sur chaque ordinateur où vous êtes connecté. Ce qui est propre à un ordinateur y reste.",
+  "Privacy": "Confidentialité",
+  "Send anonymous usage statistics": "Envoyer des statistiques d’utilisation anonymes",
+  "Once a day: the version, the system, the language and which features are on. Never commands, folders, names or anything you type.": "Une fois par jour : la version, le système, la langue et les fonctions activées. Jamais de commandes, de dossiers, de noms ni rien de ce que vous tapez.",
+  "What Shelduck sends": "Ce que Shelduck envoie",
+  "Read the privacy page": "Lire la page de confidentialité",
 };
 
 export default settings;

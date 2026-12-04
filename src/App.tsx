@@ -1,3 +1,5 @@
+import { version } from "../package.json";
+import { isAccountKey, loadAccount, saveAccount, sendUsage, service, ServiceError, type Account } from "./cloud";
 import { openPath } from "./fileLinks";
 import { language, plural, setLanguage, t } from "./i18n";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
@@ -31,7 +33,7 @@ import { lookFor, windowLook, withLook } from "./looks";
 import { windowProgress, type Progress } from "./progress";
 import { blanksIn, commandInput, fillBlanks, lastBlankValues, rememberBlankValues, savedCommandLabel } from "./savedCommands";
 import { folderParts, loadRecentFolders, rememberFolder, saveRecentFolders } from "./recentFolders";
-import { applySynced, digestOf, loadSyncState, readSyncDocument, saveSyncState, syncDocument } from "./sync";
+import { applySynced, digestOf, loadSyncState, readSyncDocument, saveSyncState, syncDocument, syncedPart } from "./sync";
 import { readableOn } from "./color";
 import { backgroundLayers, forgetBackgroundImage, loadBackgroundImage } from "./background";
 import { resolveTheme, tabColors, themes, tabColorValue } from "./themes";
@@ -40,7 +42,7 @@ import { matchesShortcut } from "./keys";
 import { getPane } from "./paneRegistry";
 import { SILENCE_SECONDS, TabWatcher } from "./tabWatch";
 import { forgetScreens, pruneScreens, restoredLine, saveScreens, screenKey, withScreens } from "./screens";
-import { fileManagerName, isWindows, platform } from "./platform";
+import { fileManagerName, isWindows, platform, arch } from "./platform";
 import ResizeEdges from "./components/ResizeEdges";
 import BackgroundImage from "./components/BackgroundImage";
 import type { PaletteCommand } from "./components/CommandPalette";
@@ -1059,6 +1061,88 @@ export default function App() {
     }, 1_000);
     return () => window.clearTimeout(timer);
   }, [preferences]);
+  // The account signed in here, and settings kept in step through it. Like the sync file,
+  // the main window does it; the newest settings win.
+  const [account, setAccount] = useState(loadAccount);
+  const changeAccount = useCallback((next: Account | null) => {
+    saveAccount(next);
+    setAccount(next);
+    if (!next) setPreferences((current) => current.cloudSync ? { ...current, cloudSync: false } : current);
+  }, []);
+  const cloudRef = useRef<{ savedAt: number; digest: string; pulled: boolean }>({ savedAt: 0, digest: "", pulled: false });
+  const [cloudProblem, setCloudProblem] = useState<string | null>(null);
+  const cloudFailed = useCallback((error: unknown) => {
+    if (error instanceof ServiceError && error.status === 401) {
+      changeAccount(null);
+      setNotice(t("Signed out: the session ended. Sign in again in Settings."));
+      return;
+    }
+    setCloudProblem(error instanceof Error ? t(error.message) : String(error));
+  }, [changeAccount]);
+  const cloudOn = syncsSettings && Boolean(account) && preferences.cloudSync;
+  useEffect(() => {
+    if (!cloudOn || !account) {
+      cloudRef.current.pulled = false;
+      return;
+    }
+    const pull = () => service<{ settings: Record<string, unknown> | null; savedAt: number }>("GET", "/settings", { token: account.token })
+      .then(({ settings, savedAt }) => {
+        setCloudProblem(null);
+        cloudRef.current.pulled = true;
+        if (!settings || savedAt <= cloudRef.current.savedAt) return;
+        const applied = applySynced(preferencesRef.current, settings);
+        cloudRef.current = { savedAt, digest: digestOf(applied), pulled: true };
+        setPreferences(applied);
+      })
+      .catch(cloudFailed);
+    void pull();
+    const timer = window.setInterval(() => void pull(), 60_000);
+    return () => window.clearInterval(timer);
+  }, [account, cloudFailed, cloudOn]);
+  useEffect(() => {
+    if (!cloudOn || !account || !cloudRef.current.pulled || digestOf(preferences) === cloudRef.current.digest) return;
+    const timer = window.setTimeout(() => {
+      const savedAt = Date.now();
+      service("PUT", "/settings", { token: account.token, body: { settings: syncedPart(preferences), savedAt } })
+        .then(() => {
+          cloudRef.current = { savedAt, digest: digestOf(preferences), pulled: true };
+          setCloudProblem(null);
+        })
+        .catch(cloudFailed);
+    }, 3_000);
+    return () => window.clearTimeout(timer);
+  }, [account, cloudFailed, cloudOn, preferences]);
+
+  // Usage counts, for those who said yes: what's on, once a day, never what's done.
+  useEffect(() => {
+    if (!syncsSettings || preferences.usageReports !== "yes") return;
+    const features = [
+      preferences.tabPosition === "side" && "sideTabs",
+      preferences.tabDensity === "compact" && "compactTabs",
+      preferences.backgroundMode === "image" && "backgroundImage",
+      preferences.quickTerminal && "quickTerminal",
+      preferences.keepHistory && "history",
+      preferences.cloudSync && "cloudSync",
+      preferences.syncFile && "fileSync",
+      preferences.screenReaderMode && "screenReader",
+      preferences.highlights.length > 0 && "highlights",
+      preferences.savedCommands.length > 0 && "savedCommands",
+      preferences.customThemes.length > 0 && "customThemes",
+      workspacesRef.current.length > 0 && "workspaces",
+      tabsRef.current.some((tab) => tab.group) && "tabGroups",
+    ].filter((feature): feature is string => typeof feature === "string");
+    const timer = window.setTimeout(() => void sendUsage({ version, os: platform, arch, language: language(), features }), 60_000);
+    return () => window.clearTimeout(timer);
+  }, [preferences.usageReports, syncsSettings]);
+
+  // The question about usage counts, once, a little after the start rather than in the way of it.
+  const [askingUsage, setAskingUsage] = useState(false);
+  useEffect(() => {
+    if (!syncsSettings || preferences.usageReports !== "ask") return;
+    const timer = window.setTimeout(() => setAskingUsage(true), 20_000);
+    return () => window.clearTimeout(timer);
+  }, [preferences.usageReports, syncsSettings]);
+
   const openSettingsFile = useCallback(() => {
     const path = settingsFileRef.current?.path;
     if (path) openPath(path, undefined, undefined, preferencesRef.current).catch((error: unknown) => setNotice(String(error)));
@@ -1078,6 +1162,7 @@ export default function App() {
   useEffect(() => {
     const reload = (event: StorageEvent) => {
       if (event.key && isPreferencesKey(event.key)) setPreferences(loadPreferences());
+      if (event.key && isAccountKey(event.key)) setAccount(loadAccount());
     };
     window.addEventListener("storage", reload);
     return () => window.removeEventListener("storage", reload);
@@ -2321,6 +2406,9 @@ export default function App() {
           quickTerminalProblem={quickTerminalProblem}
           sync={syncsSettings ? { problem: syncProblem, choose: () => void chooseSyncFile() } : undefined}
           settingsFile={settingsFile ? { ...settingsFile, open: openSettingsFile } : undefined}
+          account={account}
+          onAccountChange={syncsSettings ? changeAccount : undefined}
+          cloudProblem={cloudProblem}
           onWorkspacesChange={changeWorkspaces}
           administrator={isAdministrator}
         />
@@ -2373,6 +2461,13 @@ export default function App() {
 
       {dock && <div className="dock-zone" aria-hidden="true" style={{ left: dock.rect.x, top: dock.rect.y, width: dock.rect.width, height: dock.rect.height }} />}
       {notice && <div className="toast" role="status">{notice}</div>}
+      {askingUsage && preferences.usageReports === "ask" && (
+        <div className="offer offer--wide" role="dialog" aria-label={t("Usage statistics")}>
+          <span>{t("Help improve Shelduck? Once a day, it can send its version, your system and which features are on. Never commands, folders or anything you type.")}</span>
+          <button className="button" type="button" onClick={() => setPreferences((current) => ({ ...current, usageReports: "no" }))}>{t("No thanks")}</button>
+          <button className="button button--primary" type="button" onClick={() => setPreferences((current) => ({ ...current, usageReports: "yes" }))}>{t("Send")}</button>
+        </div>
+      )}
       {workspaceOffer && (
         <div className="offer" role="status">
           <span>{t("This folder has a workspace: “{name}”.", { name: workspaceOffer.name })}</span>

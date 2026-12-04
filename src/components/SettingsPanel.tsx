@@ -1,6 +1,7 @@
-import { languageNames, plural, systemLanguage, t, type Language } from "../i18n";
+import { service, signIn, type Account, type DeviceSignIn } from "../cloud";
+import { language, languageNames, plural, systemLanguage, t, type Language } from "../i18n";
 import { Fragment, createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
-import { Check, ChevronRight, Globe, Info, Keyboard, Monitor, Paintbrush, Palette, Pencil, Plus, RotateCcw, Search, SquareTerminal, ToggleRight, Trash, X } from "lucide-react";
+import { Check, ChevronRight, Globe, Info, Keyboard, Monitor, Paintbrush, Palette, Pencil, Plus, RotateCcw, Search, SquareTerminal, ToggleRight, Trash, X, UserRound } from "lucide-react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { version } from "../../package.json";
 import appIcon from "../assets/icon.svg";
@@ -63,11 +64,15 @@ interface SettingsPanelProps {
   sync?: { problem: string | null; choose: () => void };
   /** The settings as JSON: where the file is, what's wrong with it, and a way to open it. */
   settingsFile?: { path: string; problem: string | null; open: () => void };
+  /** The account signed in on this computer, and what went wrong syncing through it. */
+  account?: Account | null;
+  onAccountChange?: (account: Account | null) => void;
+  cloudProblem?: string | null;
   /** The background image the window draws, and the theme it draws it under. */
   backdrop?: { url: string; theme: TerminalTheme };
 }
 
-export type SettingsPage = "appearance" | "terminal" | "profiles" | "keyboard" | "behavior" | "about";
+export type SettingsPage = "appearance" | "terminal" | "profiles" | "keyboard" | "behavior" | "account" | "about";
 
 const pages: Array<{ id: SettingsPage; label: string; icon: typeof Palette }> = [
   { id: "appearance", label: "Appearance", icon: Palette },
@@ -75,6 +80,7 @@ const pages: Array<{ id: SettingsPage; label: string; icon: typeof Palette }> = 
   { id: "profiles", label: "Profiles", icon: Monitor },
   { id: "keyboard", label: "Keyboard", icon: Keyboard },
   { id: "behavior", label: "Behavior", icon: ToggleRight },
+  { id: "account", label: "Account", icon: UserRound },
   { id: "about", label: "About", icon: Info },
 ];
 
@@ -136,6 +142,84 @@ function usePortableFolder(): string | null {
     void invoke<string | null>("portable_folder").then(setFolder, () => undefined);
   }, []);
   return folder;
+}
+
+/** Signing in with GitHub: a code to type on GitHub's page, then the account. */
+function AccountRows({ account, onAccountChange }: { account: Account | null; onAccountChange: (account: Account | null) => void }) {
+  const [code, setCode] = useState<DeviceSignIn | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const start = () => {
+    abortRef.current?.abort();
+    const abort = new AbortController();
+    abortRef.current = abort;
+    setBusy(true);
+    setProblem(null);
+    signIn((started) => {
+      setCode(started);
+      openExternal(started.verificationUri);
+    }, abort.signal)
+      .then(onAccountChange)
+      .catch((error: unknown) => { if (!abort.signal.aborted) setProblem(t(error instanceof Error ? error.message : String(error))); })
+      .finally(() => {
+        setBusy(false);
+        setCode(null);
+      });
+  };
+  const cancel = () => {
+    abortRef.current?.abort();
+    setBusy(false);
+    setCode(null);
+  };
+  const signOut = () => {
+    if (account) void service("POST", "/auth/sign-out", { token: account.token }).catch(() => undefined);
+    onAccountChange(null);
+  };
+  const deleteAccount = () => {
+    if (!account) return;
+    service("DELETE", "/account", { token: account.token })
+      .then(() => onAccountChange(null))
+      .catch((error: unknown) => setProblem(t(error instanceof Error ? error.message : String(error))));
+  };
+
+  if (account) {
+    return (
+      <>
+        <Row label={account.login} description={problem ?? t("Signed in with GitHub")} error={Boolean(problem)}>
+          <div className="button-row">
+            {account.avatarUrl && <img className="account__avatar" src={account.avatarUrl} alt="" width={28} height={28} />}
+            <button className="button" type="button" onClick={signOut}>{t("Sign out")}</button>
+          </div>
+        </Row>
+        <Row label={t("Delete my account")} description={t("Your synced settings and the extensions you published are deleted from Shelduck's service. What's on this computer stays.")}>
+          {deleting
+            ? <div className="button-row"><button className="button" type="button" onClick={() => setDeleting(false)}>{t("Cancel")}</button><button className="button button--danger" type="button" onClick={deleteAccount}>{t("Delete everything")}</button></div>
+            : <button className="button" type="button" onClick={() => setDeleting(true)}>{t("Delete…")}</button>}
+        </Row>
+      </>
+    );
+  }
+  if (code) {
+    return (
+      <Row label={t("Type this code on GitHub")} description={t("GitHub's page is open in your browser. Shelduck waits here until you say yes there.")}>
+        <div className="button-row">
+          <code className="account__code">{code.userCode}</code>
+          <button className="button" type="button" onClick={() => void navigator.clipboard?.writeText(code.userCode)}>{t("Copy")}</button>
+          <button className="button" type="button" onClick={() => openExternal(code.verificationUri)}>{t("Open GitHub")}</button>
+          <button className="button" type="button" onClick={cancel}>{t("Cancel")}</button>
+        </div>
+      </Row>
+    );
+  }
+  return (
+    <Row label="GitHub" description={problem ?? t("Sign in to keep your settings in step on every computer, and to publish extensions. Shelduck learns your GitHub name and picture, nothing else.")} error={Boolean(problem)}>
+      <button className="button button--primary" type="button" disabled={busy} onClick={start}>{t("Sign in with GitHub")}</button>
+    </Row>
+  );
 }
 
 function UpdateCheck() {
@@ -671,7 +755,7 @@ function CustomProfilesGroup({ profiles, defaultProfileId, onDefaultRemoved, onP
   );
 }
 
-export default function SettingsPanel({ open, initialPage, profiles, preferences, onChange, onClose, onReset, onClearSession, onClearHistory, onProfilesChanged, launchers, defaultTerminal, onDefaultTerminalChange, administrator = false, workspaces, onWorkspacesChange, quickTerminalProblem = null, sync, settingsFile, backdrop }: SettingsPanelProps) {
+export default function SettingsPanel({ open, initialPage, profiles, preferences, onChange, onClose, onReset, onClearSession, onClearHistory, onProfilesChanged, launchers, defaultTerminal, onDefaultTerminalChange, administrator = false, workspaces, onWorkspacesChange, quickTerminalProblem = null, sync, settingsFile, account = null, onAccountChange, cloudProblem = null, backdrop }: SettingsPanelProps) {
   const [page, setPage] = useState<SettingsPage>("appearance");
   const [query, setQuery] = useState("");
   const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
@@ -1334,6 +1418,24 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                   </Row>
                   <Row label={t("History")}>
                     <button className="button" type="button" onClick={() => { onClearHistory(); setMessage({ tone: "info", text: t("History cleared. Your shells' own history files are left as they are.") }); }}>{t("Clear")}</button>
+                  </Row>
+                </Group>
+              </section>}
+
+              {shows("account") && <section className="settings__section" aria-label={searching ? pageLabel("account") : undefined}>
+                {searching && <h2 className="settings__section-title">{pageLabel("account")}</h2>}
+                <Group title={t("Account")}>
+                  {onAccountChange ? <AccountRows account={account} onAccountChange={onAccountChange} /> : <Row label="GitHub" description={t("Sign in from the main window.")} />}
+                  <Row label={t("Sync settings with this account")} description={cloudProblem ?? (account ? t("Themes, fonts, shortcuts, saved commands and the rest, the same on every computer you sign in on. What belongs to one computer stays on it.") : t("Sign in first."))} error={Boolean(cloudProblem)}>
+                    <Switch label={t("Sync settings with this account")} checked={preferences.cloudSync && Boolean(account)} disabled={!account} onChange={(value) => patch("cloudSync", value)} />
+                  </Row>
+                </Group>
+                <Group title={t("Privacy")}>
+                  <Row label={t("Send anonymous usage statistics")} description={t("Once a day: the version, the system, the language and which features are on. Never commands, folders, names or anything you type.")}>
+                    <Switch label={t("Send anonymous usage statistics")} checked={preferences.usageReports === "yes"} onChange={(value) => patch("usageReports", value ? "yes" : "no")} />
+                  </Row>
+                  <Row label={t("What Shelduck sends")}>
+                    <button className="button" type="button" onClick={() => openExternal(language() === "fr" ? "https://shelduck.awizz.space/fr/privacy/" : "https://shelduck.awizz.space/privacy/")}>{t("Read the privacy page")}</button>
                   </Row>
                 </Group>
               </section>}

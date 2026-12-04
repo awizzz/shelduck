@@ -1406,3 +1406,9 @@ kbd { font: inherit; }
 
 /* macOS draws its own window buttons at the top left, over the tab bar: room is left for them. */
 :root[data-platform="macos"][data-host="native"] .titlebar { padding-left: 78px; }
+
+/* The account in Settings: GitHub's picture, and the sign-in code to type there. */
+.account__avatar { border-radius: 50%; border: 1px solid var(--line); }
+.account__code { padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-m); background: var(--term-bg); color: var(--term-fg); font-family: var(--mono-font); font-size: 15px; letter-spacing: 0.08em; user-select: all; }
+.offer--wide { max-width: min(640px, calc(100vw - 32px)); }
+.offer--wide > span { white-space: normal; line-height: 1.4; }
