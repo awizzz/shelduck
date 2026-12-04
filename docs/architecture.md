@@ -254,6 +254,7 @@ The terminal finds the interpreter next to its own executable. `scripts/build-si
 | `assets/color-schemes.json` | The theme gallery: about 860 schemes from iTerm2-Color-Schemes as `[name, background, foreground, cursor, 16 colors]`, with their license. `scripts/build-color-schemes.mjs` writes it from a checkout of that repository, and it's loaded only when the gallery opens. |
 | `layout.ts` | The split layout of a tab as a tree: split, close, resize, find the pane next to another one, and validate a saved tree. |
 | `session.ts` | Saves and restores tabs (names, colors, layouts), and migrates layouts saved before mixed splits. A pane whose profile no longer exists opens the default profile instead. |
+| `tabGroups.ts` | Tab groups. Each tab of a group carries it (id, name, color, folded), so a group lives as long as one of its tabs and goes wherever they go; `arrangeTabs` keeps a group's tabs next to each other. |
 | `profiles.ts` | Picking a profile, grouping profiles for menus (shells, WSL, SSH, custom), and the fake profiles of the browser preview. |
 | `customProfiles.ts` | Calls to the custom profile commands, with an in-memory stand-in for the browser preview, and the editor's SSH draft: its checks and the ssh command it shows. |
 | `workspaces.ts` | Saved workspaces: named snapshots of the tabs (the same format as the session), kept in local storage, 30 at most. |

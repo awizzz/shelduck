@@ -292,6 +292,15 @@ export interface TerminalPaneModel {
 
 export type TabWatch = "output" | "silence";
 
+/** Tabs gathered under a name and a color in the tab list. Each of its tabs carries it. */
+export interface TabGroup {
+  id: string;
+  name: string;
+  color: TabColor;
+  /** Its tabs are hidden in the list, except the one in front. */
+  folded?: boolean;
+}
+
 export interface TerminalTab {
   id: string;
   /** The shell's latest title, or the profile name. */
@@ -311,6 +320,8 @@ export interface TerminalTab {
   watch?: TabWatch;
   /** Kept on the left with the other pinned tabs, and closed only once unpinned. */
   pinned?: boolean;
+  /** The group it's in. Pinned tabs are in none. */
+  group?: TabGroup;
 }
 
 export interface PersistedPane {
@@ -326,6 +337,7 @@ export interface PersistedTab {
   customTitle?: string;
   color?: TabColor;
   pinned?: boolean;
+  group?: TabGroup;
   /** Index of the active pane in reading order. */
   activePaneIndex: number;
   /** Version 3. */

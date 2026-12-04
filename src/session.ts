@@ -1,4 +1,5 @@
 import { isStartableFolder } from "./folders";
+import { arrangeTabs, readGroup } from "./tabGroups";
 import { MAX_PANES, layoutFromFlat, paneIds, paneLeaf, sanitizeLayout, type LayoutNode } from "./layout";
 import { currentProfileId, pickProfile, sshTarget, sshTargetProfile } from "./profiles";
 
@@ -68,6 +69,7 @@ export function snapshotOf(all: TerminalTab[], activeTabId: string, extras: Extr
       customTitle: tab.customTitle,
       color: tab.color,
       ...(tab.pinned ? { pinned: true } : {}),
+      ...(tab.group ? { group: tab.group } : {}),
       activePaneIndex: Math.max(0, paneIds(tab.layout).indexOf(tab.activePaneId)),
       layout: persistLayout(tab.layout, new Map(tab.panes.map((pane) => [pane.id, pane])), extras),
     })),
@@ -130,6 +132,7 @@ function restoreTab(saved: PersistedTab, available: ReadonlyMap<string, Terminal
     layout,
     activePaneId: order[readIndex(saved.activePaneIndex, order.length)]!,
     ...(saved.pinned === true ? { pinned: true } : {}),
+    ...(saved.pinned !== true && readGroup(saved.group) ? { group: readGroup(saved.group) } : {}),
   };
 }
 
@@ -151,7 +154,7 @@ export function restoreSnapshot(value: unknown, profiles: TerminalProfile[]): { 
       .filter((saved): saved is PersistedTab => typeof saved === "object" && saved !== null)
       .map((saved) => restoreTab(saved, available, fallback));
     if (tabs.length === 0) return null;
-    tabs.splice(0, tabs.length, ...pinnedFirst(tabs));
+    tabs.splice(0, tabs.length, ...arrangeTabs(tabs));
 
     return {
       tabs,
