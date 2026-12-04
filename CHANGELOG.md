@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Shelduck is on winget: `winget install Awizz.Shelduck`, and `winget upgrade` follows new releases
+
 ## 3.1.0
 
 A background image worth setting: it fills the window, takes a GIF, and the text over it stays readable.
