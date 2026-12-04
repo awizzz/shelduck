@@ -26,6 +26,16 @@ describe("the interface's language", () => {
     expect(plural(2, "{count} tab", "{count} tabs")).toBe("2 onglets");
   });
 
+  it("writes French the French way", () => {
+    // A no-break space before : and inside « », a narrow one before ? ! ;, and ’ for apostrophes.
+    const wrong = Object.values(fr).filter((french) =>
+      / [:;?!»]/.test(french)
+      || /« /.test(french)
+      || /[^\u202f\u00a0 ][;?!]( |$)/.test(french)
+      || /[A-Za-zÀ-ÿ]'[A-Za-zÀ-ÿ]/.test(french));
+    expect(wrong).toEqual([]);
+  });
+
   it("keeps every value a translation needs", () => {
     const names = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort().join(",");
     const broken = Object.entries(fr).filter(([english, french]) => names(english) !== names(french));
