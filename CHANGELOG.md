@@ -1,10 +1,20 @@
 # Changelog
 
-## Unreleased
+## 3.2.0
+
+One history for every shell, pane recordings, a portable copy that stays portable, and tabs you move from the keyboard.
 
 ### Added
 
+- one command history for every shell: what you run in the Shelduck shell, PowerShell, Git Bash, WSL, bash and zsh lands in one list with its folder and shell. `Ctrl+Shift+H` searches it; `Enter` runs a command again in the pane in front, `Shift+Enter` types it without running. It starts with what your shells' own history files hold, stays on your computer, skips a command typed after a space, and can be turned off or cleared in Settings > Behavior
+- record a pane as an asciinema `.cast` file, from the palette or the pane's right-click menu, and play a recording back in a tab of its own: `Space` pauses, speed goes up to 4×, long pauses are shortened. The files play on asciinema.org too
+- the portable zip keeps everything in a `data` folder next to the app (settings, tabs, profiles, history), so it can live on a USB stick. Its first start copies the settings of a Shelduck installed on the PC, and Scoop keeps that folder across updates
+- `F2` renames the tab in front (full-screen programs like htop and mc keep the key), and `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown` move it left or right
 - Shelduck is on winget: `winget install Awizz.Shelduck`, and `winget upgrade` follows new releases
+
+### Changed
+
+- the shell integration tells Shelduck the exact command line (OSC 633;E, as VS Code reads it) in the Shelduck shell, PowerShell and zsh, and marks where bash's prompt ends (OSC 133;B)
 
 ## 3.1.0
 

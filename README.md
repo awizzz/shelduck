@@ -31,7 +31,7 @@ Download the latest installer from [Releases](https://github.com/awizzz/shelduck
 Releases are not code-signed yet, so Windows SmartScreen may warn you the first time. Check the file against `SHA256SUMS.txt` from the same release before you continue:
 
 ```powershell
-Get-FileHash '.\Shelduck_3.1.0_x64-setup.exe' -Algorithm SHA256
+Get-FileHash '.\Shelduck_3.2.0_x64-setup.exe' -Algorithm SHA256
 ```
 
 With winget, which comes with Windows 11 and current Windows 10. `--scope user` picks the per-user setup and `--scope machine` the MSI, and `winget upgrade Awizz.Shelduck` follows new releases:
@@ -58,9 +58,9 @@ From the same [Releases](https://github.com/awizzz/shelduck/releases/latest) pag
 - `arm64` and `aarch64` versions of the three for 64-bit Arm machines
 
 ```sh
-sudo apt install ./Shelduck_3.1.0_amd64.deb
-sudo dnf install ./Shelduck-3.1.0-1.x86_64.rpm
-chmod +x Shelduck_3.1.0_amd64.AppImage && ./Shelduck_3.1.0_amd64.AppImage
+sudo apt install ./Shelduck_3.2.0_amd64.deb
+sudo dnf install ./Shelduck-3.2.0-1.x86_64.rpm
+chmod +x Shelduck_3.2.0_amd64.AppImage && ./Shelduck_3.2.0_amd64.AppImage
 ```
 
 `sha256sum -c SHA256SUMS.txt --ignore-missing` checks what you downloaded. You need a distribution from 2022 or later (glibc 2.35 and WebKitGTK 4.1): Ubuntu 22.04, Debian 12, Fedora 36 or newer. AppImages need FUSE 2, which Ubuntu 24.04 leaves out: `sudo apt install libfuse2t64`.
@@ -194,7 +194,7 @@ All of these except going to a tab by number, moving between panes and opening l
 
 ## What's next
 
-Next up: one history of the commands from every shell, recording a pane to play back or share, a portable copy that keeps its settings next to it, and tabs from the keyboard. See the [roadmap](docs/roadmap.md), and open an issue for anything you'd like to see.
+Next up: tab groups in the side list, icons for profiles, editing a paste before it runs, and hearing finished commands with a screen reader. After that, more of Linux and a French interface. See the [roadmap](docs/roadmap.md), and open an issue for anything you'd like to see.
 
 ## Build from source
 
