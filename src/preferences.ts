@@ -36,6 +36,9 @@ export const defaultKeybindings: KeybindingPreferences = {
   findEverywhere: "Ctrl+Shift+Alt+F",
   switchTab: "Ctrl+Shift+Space",
   nextCommand: "Ctrl+ArrowDown",
+  renameTab: "F2",
+  moveTabLeft: "Ctrl+Shift+PageUp",
+  moveTabRight: "Ctrl+Shift+PageDown",
 };
 
 export const keybindingLabels: Record<keyof KeybindingPreferences, string> = {
@@ -62,6 +65,9 @@ export const keybindingLabels: Record<keyof KeybindingPreferences, string> = {
   findEverywhere: "Find in every tab",
   switchTab: "Switch to a tab",
   nextCommand: "Next command",
+  renameTab: "Rename tab",
+  moveTabLeft: "Move tab left",
+  moveTabRight: "Move tab right",
 };
 
 /** What the terminal was set in before it shipped a typeface of its own. */

@@ -112,6 +112,9 @@ export interface KeybindingPreferences {
   findEverywhere: string;
   switchTab: string;
   nextCommand: string;
+  renameTab: string;
+  moveTabLeft: string;
+  moveTabRight: string;
 }
 
 /** Where new shells start when they have no folder of their own. */

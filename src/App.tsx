@@ -13,7 +13,7 @@ import Menu, { type MenuEntry } from "./components/Menu";
 import ProfileIcon from "./components/ProfileIcon";
 import { defaultKeybindings, defaultPreferences, isPreferencesKey, loadPreferences, sanitizePreferences, savePreferences } from "./preferences";
 import { administratorLaunch, isAdministrator, openAsAdministrator } from "./administrator";
-import { clearSession, forgetWindowSession, loadSession, pinnedFirst, restoreSnapshot, snapshotOf, saveSession, saveWindowSession, takeWindowSessions } from "./session";
+import { clearSession, forgetWindowSession, loadSession, pinnedFirst, restoreSnapshot, shiftTab, snapshotOf, saveSession, saveWindowSession, takeWindowSessions } from "./session";
 import { describe as describeWorkspace, loadWorkspaces, openWorkspace, saveWorkspaces, suggestName, withWorkspace, type Workspace } from "./workspaces";
 import { pickProfile, previewProfiles, sshTarget, sshTargetProfile, profileCommandLabel, profileGroup, profileGroupLabels, profileMenuSections, profileTag, refreshTabProfiles } from "./profiles";
 import { detectProfiles } from "./customProfiles";
@@ -1072,6 +1072,11 @@ export default function App() {
     });
   }, []);
 
+  const shiftActiveTab = useCallback((delta: -1 | 1) => {
+    const id = activeTabIdRef.current;
+    if (id) setTabs((current) => shiftTab(current, id, delta));
+  }, []);
+
   const cycleTab = useCallback((delta: number) => {
     const open = tabsRef.current.filter((tab) => !closingRef.current.has(tab.id));
     if (open.length < 2) return;
@@ -1540,7 +1545,9 @@ export default function App() {
       })),
       { id: "save-command", group: "Saved commands", label: "Save a command…", icon: <Plus size={15} />, keywords: "snippet saved commands", run: () => openSettings("behavior") },
       ...(!offersAdministrator ? [] : [{ id: "new-administrator-tab", group: "Tabs", label: "New tab as administrator", detail: defaultProfile?.name, icon: <ShieldCheck size={15} />, keywords: "admin elevated uac sudo", shortcut: keys.newAdministratorTab, run: () => openAsAdmin() }]),
-      { id: "rename-tab", group: "Tabs", label: "Rename tab", icon: <Pencil size={15} />, keywords: "title name", run: () => activeTab && setRenamingTabId(activeTab.id) },
+      { id: "rename-tab", group: "Tabs", label: "Rename tab", icon: <Pencil size={15} />, keywords: "title name", shortcut: keys.renameTab, run: () => activeTab && setRenamingTabId(activeTab.id) },
+      { id: "move-tab-left", group: "Tabs", label: "Move tab left", icon: <ArrowLeftRight size={15} />, keywords: "order reorder", shortcut: keys.moveTabLeft, run: () => shiftActiveTab(-1) },
+      { id: "move-tab-right", group: "Tabs", label: "Move tab right", icon: <ArrowLeftRight size={15} />, keywords: "order reorder", shortcut: keys.moveTabRight, run: () => shiftActiveTab(1) },
       { id: "reopen-tab", group: "Tabs", label: "Reopen closed tab", icon: <Undo2 size={15} />, keywords: "undo restore closed", shortcut: keys.reopenTab || undefined, run: reopenClosedTab },
       { id: "duplicate-tab", group: "Tabs", label: "Duplicate tab", icon: <CopyPlus size={15} />, run: () => activeTab && duplicateTab(activeTab.id) },
       { id: "next-tab", group: "Tabs", label: "Next tab", icon: <ArrowLeftRight size={15} />, shortcut: keys.nextTab, run: () => cycleTab(1) },
@@ -1616,7 +1623,7 @@ export default function App() {
       { id: "keyboard", group: "App", label: "Keyboard shortcuts", icon: <Keyboard size={15} />, keywords: "keybindings", run: () => openSettings("keyboard") },
       { id: "profiles", group: "App", label: "Profile settings", icon: <Monitor size={15} />, keywords: "shells wsl ssh custom default", run: () => openSettings("profiles") },
     ];
-  }, [activePane?.id, activeTab, adjustFontSize, closeActivePane, closeTab, copyLastOutput, cycleTab, duplicateTab, jumpToCommand, keys, openAsAdmin, openNewTab, openSavedWorkspace, openSearch, saveTabsAsWorkspace, workspaces, openSettings, preferences.customThemes, preferences.tabDensity, profiles, removeTabs, resolveProfile, setTabColor, splitActive, toggleBroadcast, togglePaneZoom, watchTab, runSavedCommand, preferences.savedCommands, saveOutput, recentFolders, logging, toggleLog, togglePin, movePaneToNewTab, evenOutPanes, swapActivePane, broadcastAll, toggleBroadcastAll, openPaneFolder, toggleReadOnly, reopenClosedTab, zoomPane]);
+  }, [activePane?.id, activeTab, adjustFontSize, closeActivePane, closeTab, copyLastOutput, cycleTab, duplicateTab, shiftActiveTab, jumpToCommand, keys, openAsAdmin, openNewTab, openSavedWorkspace, openSearch, saveTabsAsWorkspace, workspaces, openSettings, preferences.customThemes, preferences.tabDensity, profiles, removeTabs, resolveProfile, setTabColor, splitActive, toggleBroadcast, togglePaneZoom, watchTab, runSavedCommand, preferences.savedCommands, saveOutput, recentFolders, logging, toggleLog, togglePin, movePaneToNewTab, evenOutPanes, swapActivePane, broadcastAll, toggleBroadcastAll, openPaneFolder, toggleReadOnly, reopenClosedTab, zoomPane]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -1652,6 +1659,10 @@ export default function App() {
         runSavedCommand(saved);
         return;
       }
+      // A full-screen program (htop, mc) keeps F2 and whatever else it is bound to.
+      if (activeTab && !getPane(activeTab.activePaneId)?.fullScreen() && action(keys.renameTab, () => setRenamingTabId(activeTab.id))) return;
+      if (action(keys.moveTabLeft, () => shiftActiveTab(-1))) return;
+      if (action(keys.moveTabRight, () => shiftActiveTab(1))) return;
       if (action(keys.findEverywhere, () => setFindEverywhereOpen(true))) return;
       if (action(keys.switchTab, openTabSwitcher)) return;
       if (action(keys.nextTab, () => cycleTab(1))) return;
@@ -1694,7 +1705,7 @@ export default function App() {
     };
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [activeTab, adjustFontSize, closeActivePane, closeTab, cycleTab, focusNeighborPane, keys, menu, openAsAdmin, openNewTab, openSearch, openSettings, overlayOpen, settingsOpen, splitActive, toggleBroadcast, togglePaneZoom, openTabSwitcher, resizeActivePane, runSavedCommand, toggleBroadcastAll, reopenClosedTab]);
+  }, [activeTab, adjustFontSize, closeActivePane, closeTab, cycleTab, focusNeighborPane, keys, menu, openAsAdmin, openNewTab, openSearch, openSettings, overlayOpen, settingsOpen, shiftActiveTab, splitActive, toggleBroadcast, togglePaneZoom, openTabSwitcher, resizeActivePane, runSavedCommand, toggleBroadcastAll, reopenClosedTab]);
 
   const menuEntries = (open: OpenMenu): MenuEntry[] => {
     if (open.kind === "profiles") {

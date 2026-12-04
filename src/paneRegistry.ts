@@ -42,6 +42,8 @@ export interface PaneHandle {
   screen: () => string;
   /** Takes the shell back after a move that failed. */
   undoDetach: () => void;
+  /** Whether a full-screen program (vim, htop, mc) has the screen. It keeps keys like F2. */
+  fullScreen: () => boolean;
   /** Selecting with the keyboard: arrows, Shift to extend, Enter to copy. */
   markMode: () => void;
   /** Asks where, then writes what the pane prints there as plain text until stopped. */

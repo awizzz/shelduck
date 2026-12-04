@@ -868,6 +868,7 @@ export default function TerminalPane({
 
     const unregister = registerPane(paneId, {
       markMode: startMarking,
+      fullScreen: () => terminal.buffer.active.type === "alternate",
       screen: () => screenRef.current(),
       startLog: (name: string) => void startLogging(name),
       stopLog: stopLogging,

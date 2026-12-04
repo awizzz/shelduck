@@ -165,6 +165,8 @@ deploy production eu
 | Close tab | `Ctrl+Shift+W` |
 | Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab` |
 | Go to tab 1–9 | `Ctrl+Alt+1` … `Ctrl+Alt+9` |
+| Rename the tab (full-screen programs like htop keep `F2`) | `F2` |
+| Move the tab left / right | `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown` |
 | Split right / down | `Ctrl+Shift+D` / `Ctrl+Shift+E` |
 | Move to the pane left, right, above or below | `Alt+Arrow` |
 | Resize the pane in front | `Alt+Shift+Arrow` |
