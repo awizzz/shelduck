@@ -1,8 +1,9 @@
+import ExtensionsPage, { type ExtensionsPageProps } from "./ExtensionsPage";
 import { Group, Row, SearchContext, Switch } from "./settingsParts";
 import { service, signIn, type Account, type DeviceSignIn } from "../cloud";
 import { language, languageNames, plural, systemLanguage, t, type Language } from "../i18n";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
-import { Check, ChevronRight, Globe, Info, Keyboard, Monitor, Paintbrush, Palette, Pencil, Plus, RotateCcw, Search, SquareTerminal, ToggleRight, Trash, X, UserRound } from "lucide-react";
+import { Check, ChevronRight, Globe, Info, Keyboard, Monitor, Paintbrush, Palette, Pencil, Plus, RotateCcw, Search, SquareTerminal, ToggleRight, Trash, X, UserRound, Blocks } from "lucide-react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { version } from "../../package.json";
 import appIcon from "../assets/icon.svg";
@@ -69,11 +70,13 @@ interface SettingsPanelProps {
   account?: Account | null;
   onAccountChange?: (account: Account | null) => void;
   cloudProblem?: string | null;
+  /** Settings > Extensions, run by the main window. */
+  extensions?: ExtensionsPageProps;
   /** The background image the window draws, and the theme it draws it under. */
   backdrop?: { url: string; theme: TerminalTheme };
 }
 
-export type SettingsPage = "appearance" | "terminal" | "profiles" | "keyboard" | "behavior" | "account" | "about";
+export type SettingsPage = "appearance" | "terminal" | "profiles" | "keyboard" | "behavior" | "extensions" | "account" | "about";
 
 const pages: Array<{ id: SettingsPage; label: string; icon: typeof Palette }> = [
   { id: "appearance", label: "Appearance", icon: Palette },
@@ -81,6 +84,7 @@ const pages: Array<{ id: SettingsPage; label: string; icon: typeof Palette }> = 
   { id: "profiles", label: "Profiles", icon: Monitor },
   { id: "keyboard", label: "Keyboard", icon: Keyboard },
   { id: "behavior", label: "Behavior", icon: ToggleRight },
+  { id: "extensions", label: "Extensions", icon: Blocks },
   { id: "account", label: "Account", icon: UserRound },
   { id: "about", label: "About", icon: Info },
 ];
@@ -718,7 +722,7 @@ function CustomProfilesGroup({ profiles, defaultProfileId, onDefaultRemoved, onP
   );
 }
 
-export default function SettingsPanel({ open, initialPage, profiles, preferences, onChange, onClose, onReset, onClearSession, onClearHistory, onProfilesChanged, launchers, defaultTerminal, onDefaultTerminalChange, administrator = false, workspaces, onWorkspacesChange, quickTerminalProblem = null, sync, settingsFile, account = null, onAccountChange, cloudProblem = null, backdrop }: SettingsPanelProps) {
+export default function SettingsPanel({ open, initialPage, profiles, preferences, onChange, onClose, onReset, onClearSession, onClearHistory, onProfilesChanged, launchers, defaultTerminal, onDefaultTerminalChange, administrator = false, workspaces, onWorkspacesChange, quickTerminalProblem = null, sync, settingsFile, account = null, onAccountChange, cloudProblem = null, extensions, backdrop }: SettingsPanelProps) {
   const [page, setPage] = useState<SettingsPage>("appearance");
   const [query, setQuery] = useState("");
   const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
@@ -1383,6 +1387,11 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                     <button className="button" type="button" onClick={() => { onClearHistory(); setMessage({ tone: "info", text: t("History cleared. Your shells' own history files are left as they are.") }); }}>{t("Clear")}</button>
                   </Row>
                 </Group>
+              </section>}
+
+              {shows("extensions") && <section className="settings__section" aria-label={searching ? pageLabel("extensions") : undefined}>
+                {searching && <h2 className="settings__section-title">{pageLabel("extensions")}</h2>}
+                {extensions ? <ExtensionsPage {...extensions} /> : <Group title={t("Extensions")}><Row label={t("Extensions are managed from the main window.")} /></Group>}
               </section>}
 
               {shows("account") && <section className="settings__section" aria-label={searching ? pageLabel("account") : undefined}>

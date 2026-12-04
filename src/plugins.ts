@@ -6,12 +6,13 @@
  * permissions the user agreed to.
  */
 import type { InstalledExtension, Permission } from "./extensions";
+import { t } from "./i18n";
 
 /** What the plugin sees as `shelduck`, and the locks around it. */
 const PRELUDE = `"use strict";
 (() => {
   const post = self.postMessage.bind(self);
-  const removed = ["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "importScripts", "indexedDB", "caches", "BroadcastChannel", "WebTransport", "Request", "Response", "navigator"];
+  const removed = ["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "importScripts", "indexedDB", "caches", "BroadcastChannel", "WebTransport", "Request", "Response", "navigator", "Worker", "SharedWorker"];
   for (let scope = self; scope; scope = Object.getPrototypeOf(scope)) {
     for (const name of removed) {
       if (Object.prototype.hasOwnProperty.call(scope, name)) {
@@ -78,7 +79,7 @@ export function handleMessage(extension: Pick<InstalledExtension, "id" | "permis
   if (typeof type !== "string") return undefined;
   const allowed = (permission: Permission) => {
     if (extension.permissions.includes(permission)) return true;
-    bridge.log(extension.id, `Needs the ${permission} permission, which it didn't ask for.`);
+    bridge.log(extension.id, t("Needs the {permission} permission, which it didn't ask for.", { permission }));
     return false;
   };
   const limit = LIMITS[type];
@@ -121,7 +122,7 @@ export function handleMessage(extension: Pick<InstalledExtension, "id" | "permis
       const next = { ...stored, [key]: field("value") };
       const serialized = JSON.stringify(next);
       if (serialized.length > MAX_STORAGE) {
-        bridge.log(extension.id, "Its storage is full (100 KB).");
+        bridge.log(extension.id, t("Its storage is full (100 KB)."));
         return { request, value: false };
       }
       try {
@@ -154,7 +155,7 @@ export function startPlugin(extension: InstalledExtension, bridge: PluginBridge)
   try {
     worker = new Worker(url);
   } catch (error) {
-    bridge.log(extension.id, `Couldn't start: ${String(error)}`);
+    bridge.log(extension.id, t("Couldn't start: {error}", { error: String(error) }));
     URL.revokeObjectURL(url);
     return null;
   }
@@ -165,7 +166,7 @@ export function startPlugin(extension: InstalledExtension, bridge: PluginBridge)
   };
   worker.onerror = (event) => {
     event.preventDefault();
-    bridge.log(extension.id, event.message || "It stopped with an error.");
+    bridge.log(extension.id, event.message || t("It stopped with an error."));
   };
   return {
     id: extension.id,

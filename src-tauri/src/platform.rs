@@ -12,7 +12,11 @@ pub fn page_script() -> String {
         "linux"
     };
     let host = serde_json::to_string(&hostname()).unwrap_or_else(|_| "\"\"".to_owned());
-    let arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
+    let arch = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "x64"
+    };
     format!("window.__SHELDUCK_PLATFORM__ = \"{platform}\"; window.__SHELDUCK_ARCH__ = \"{arch}\"; window.__SHELDUCK_HOST__ = {host};")
 }
 
