@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 3.4.0
+
+Shelduck in French, kitty images, files dropped on SSH panes, settings as JSON, workspaces that find you, and a first macOS build.
 
 ### Added
 
