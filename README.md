@@ -63,6 +63,21 @@ sudo dnf install ./Shelduck-3.2.0-1.x86_64.rpm
 chmod +x Shelduck_3.2.0_amd64.AppImage && ./Shelduck_3.2.0_amd64.AppImage
 ```
 
+To get updates with the rest of the system, add Shelduck's repository instead. On Debian, Ubuntu and their relatives:
+
+```sh
+curl -fsSL https://shelduck.awizz.space/apt/shelduck.gpg | sudo tee /usr/share/keyrings/shelduck.gpg > /dev/null
+echo "deb [signed-by=/usr/share/keyrings/shelduck.gpg] https://shelduck.awizz.space/apt stable main" | sudo tee /etc/apt/sources.list.d/shelduck.list
+sudo apt update && sudo apt install shelduck
+```
+
+On Fedora, RHEL and openSUSE (with `zypper addrepo` for the last):
+
+```sh
+sudo curl -fsSL -o /etc/yum.repos.d/shelduck.repo https://shelduck.awizz.space/rpm/shelduck.repo
+sudo dnf install shelduck
+```
+
 `sha256sum -c SHA256SUMS.txt --ignore-missing` checks what you downloaded. You need a distribution from 2022 or later (glibc 2.35 and WebKitGTK 4.1): Ubuntu 22.04, Debian 12, Fedora 36 or newer. AppImages need FUSE 2, which Ubuntu 24.04 leaves out: `sudo apt install libfuse2t64`.
 
 Your login shell opens by default. Bash and zsh get shell integration (command blocks, notifications, new tabs in the same folder), `Ctrl+Z` suspends a program in the Shelduck shell as in bash, and the deb and rpm packages add the `shelduck` command. What stays on Windows: the default terminal, the Explorer menu, administrator windows and Mica.
