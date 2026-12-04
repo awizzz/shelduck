@@ -34,6 +34,12 @@ Releases are not code-signed yet, so Windows SmartScreen may warn you the first 
 Get-FileHash '.\Shelduck_3.1.0_x64-setup.exe' -Algorithm SHA256
 ```
 
+With winget, which comes with Windows 11 and current Windows 10. `--scope user` picks the per-user setup and `--scope machine` the MSI, and `winget upgrade Awizz.Shelduck` follows new releases:
+
+```powershell
+winget install Awizz.Shelduck
+```
+
 With [Scoop](https://scoop.sh), which installs the portable version and adds the `shelduck` command. `scoop update shelduck` follows new releases:
 
 ```powershell
@@ -183,7 +189,7 @@ All of these except going to a tab by number, moving between panes and opening l
 
 ## What's next
 
-Next up: one history of the commands from every shell, recording a pane to play back or share, a portable copy that keeps its settings next to it, and tabs from the keyboard. A winget package comes after. See the [roadmap](docs/roadmap.md), and open an issue for anything you'd like to see.
+Next up: one history of the commands from every shell, recording a pane to play back or share, a portable copy that keeps its settings next to it, and tabs from the keyboard. See the [roadmap](docs/roadmap.md), and open an issue for anything you'd like to see.
 
 ## Build from source
 
