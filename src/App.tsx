@@ -1,10 +1,14 @@
+import { loadInstalled, permissionsOf, saveInstalled, withExtension, withoutExtension, type ExtensionPackage, type InstalledExtension } from "./extensions";
+import { forgetPluginStorage, startPlugin, type PluginBridge, type RunningPlugin } from "./plugins";
+import { version } from "../package.json";
+import { isAccountKey, loadAccount, saveAccount, sendUsage, service, ServiceError, type Account } from "./cloud";
 import { openPath } from "./fileLinks";
 import { language, plural, setLanguage, t } from "./i18n";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, ProgressBarStatus } from "@tauri-apps/api/window";
-import { AppWindow, ArrowDownToLine, FileCode, FileDown, FolderOpen, Maximize2, SquareTerminal as TerminalSquare, ArrowLeftRight, ArrowUpToLine, ClipboardCheck, ClipboardPaste, Columns2, Combine, Copy, CopyPlus, Equal, Eraser, Eye, EyeOff, Globe, Hourglass, Keyboard, Lock, LockOpen, Minus, Monitor, Palette, FolderMinus, FolderPlus, History, PanelTopClose, Pencil, Pin, PinOff, Play, Plus, LayoutPanelTop, Radio, Rows2, Save, ScrollText, Search, Settings2, ShieldCheck, Undo2, SquareArrowOutUpRight, SquareX, TextCursorInput, TextSelect, Video, X, ZoomIn, ZoomOut } from "lucide-react";
+import { AppWindow, ArrowDownToLine, FileCode, FileDown, FolderOpen, Maximize2, SquareTerminal as TerminalSquare, ArrowLeftRight, ArrowUpToLine, ClipboardCheck, ClipboardPaste, Columns2, Combine, Copy, CopyPlus, Equal, Eraser, Eye, EyeOff, Globe, Hourglass, Keyboard, Lock, LockOpen, Minus, Monitor, Palette, FolderMinus, FolderPlus, History, PanelTopClose, Pencil, Pin, PinOff, Play, Plus, LayoutPanelTop, Radio, Rows2, Save, ScrollText, Search, Settings2, ShieldCheck, Undo2, SquareArrowOutUpRight, SquareX, TextCursorInput, TextSelect, Video, X, ZoomIn, ZoomOut, Blocks } from "lucide-react";
 import Titlebar, { tabTitle } from "./components/Titlebar";
 import TerminalPane, { type FinishedCommand } from "./components/TerminalPane";
 import RecordingPlayer from "./components/RecordingPlayer";
@@ -31,7 +35,7 @@ import { lookFor, windowLook, withLook } from "./looks";
 import { windowProgress, type Progress } from "./progress";
 import { blanksIn, commandInput, fillBlanks, lastBlankValues, rememberBlankValues, savedCommandLabel } from "./savedCommands";
 import { folderParts, loadRecentFolders, rememberFolder, saveRecentFolders } from "./recentFolders";
-import { applySynced, digestOf, loadSyncState, readSyncDocument, saveSyncState, syncDocument } from "./sync";
+import { applySynced, digestOf, loadSyncState, readSyncDocument, saveSyncState, syncDocument, syncedPart } from "./sync";
 import { readableOn } from "./color";
 import { backgroundLayers, forgetBackgroundImage, loadBackgroundImage } from "./background";
 import { resolveTheme, tabColors, themes, tabColorValue } from "./themes";
@@ -40,7 +44,7 @@ import { matchesShortcut } from "./keys";
 import { getPane } from "./paneRegistry";
 import { SILENCE_SECONDS, TabWatcher } from "./tabWatch";
 import { forgetScreens, pruneScreens, restoredLine, saveScreens, screenKey, withScreens } from "./screens";
-import { fileManagerName, isWindows, platform } from "./platform";
+import { fileManagerName, isWindows, platform, arch } from "./platform";
 import ResizeEdges from "./components/ResizeEdges";
 import BackgroundImage from "./components/BackgroundImage";
 import type { PaletteCommand } from "./components/CommandPalette";
@@ -519,6 +523,10 @@ export default function App() {
     const { notifyLongCommands, longCommandSeconds, keepHistory, announceCommands } = preferencesRef.current;
     if (keepHistory && command.line && !pane?.readOnly) {
       rememberCommand({ command: command.line, at: Date.now(), cwd: pane?.cwd, shell: pane?.profile.name, code: command.code });
+    }
+    // Plugins that may see commands hear about it; a command typed after a space stays private.
+    if (command.line && !command.line.startsWith(" ")) {
+      for (const plugin of pluginsRef.current.values()) plugin.commandFinished({ line: command.line, code: command.code, seconds: command.seconds, folder: pane?.cwd, shell: pane?.profile.name });
     }
     if (announceCommands) {
       const finishedIn = tabsRef.current.find((candidate) => candidate.id === tabId);
@@ -1059,6 +1067,147 @@ export default function App() {
     }, 1_000);
     return () => window.clearTimeout(timer);
   }, [preferences]);
+  // The account signed in here, and settings kept in step through it. Like the sync file,
+  // the main window does it; the newest settings win.
+  const [account, setAccount] = useState(loadAccount);
+  const changeAccount = useCallback((next: Account | null) => {
+    saveAccount(next);
+    setAccount(next);
+    if (!next) setPreferences((current) => current.cloudSync ? { ...current, cloudSync: false } : current);
+  }, []);
+  const cloudRef = useRef<{ savedAt: number; digest: string; pulled: boolean }>({ savedAt: 0, digest: "", pulled: false });
+  const [cloudProblem, setCloudProblem] = useState<string | null>(null);
+  const cloudFailed = useCallback((error: unknown) => {
+    if (error instanceof ServiceError && error.status === 401) {
+      changeAccount(null);
+      setNotice(t("Signed out: the session ended. Sign in again in Settings."));
+      return;
+    }
+    setCloudProblem(error instanceof Error ? t(error.message) : String(error));
+  }, [changeAccount]);
+  const cloudOn = syncsSettings && Boolean(account) && preferences.cloudSync;
+  useEffect(() => {
+    if (!cloudOn || !account) {
+      cloudRef.current.pulled = false;
+      return;
+    }
+    const pull = () => service<{ settings: Record<string, unknown> | null; savedAt: number }>("GET", "/settings", { token: account.token })
+      .then(({ settings, savedAt }) => {
+        setCloudProblem(null);
+        cloudRef.current.pulled = true;
+        if (!settings || savedAt <= cloudRef.current.savedAt) return;
+        const applied = applySynced(preferencesRef.current, settings);
+        cloudRef.current = { savedAt, digest: digestOf(applied), pulled: true };
+        setPreferences(applied);
+      })
+      .catch(cloudFailed);
+    void pull();
+    const timer = window.setInterval(() => void pull(), 60_000);
+    return () => window.clearInterval(timer);
+  }, [account, cloudFailed, cloudOn]);
+  useEffect(() => {
+    if (!cloudOn || !account || !cloudRef.current.pulled || digestOf(preferences) === cloudRef.current.digest) return;
+    const timer = window.setTimeout(() => {
+      const savedAt = Date.now();
+      service("PUT", "/settings", { token: account.token, body: { settings: syncedPart(preferences), savedAt } })
+        .then(() => {
+          cloudRef.current = { savedAt, digest: digestOf(preferences), pulled: true };
+          setCloudProblem(null);
+        })
+        .catch(cloudFailed);
+    }, 3_000);
+    return () => window.clearTimeout(timer);
+  }, [account, cloudFailed, cloudOn, preferences]);
+
+  // Usage counts, for those who said yes: what's on, once a day, never what's done.
+  useEffect(() => {
+    if (!syncsSettings || preferences.usageReports !== "yes") return;
+    const features = [
+      preferences.tabPosition === "side" && "sideTabs",
+      preferences.tabDensity === "compact" && "compactTabs",
+      preferences.backgroundMode === "image" && "backgroundImage",
+      preferences.quickTerminal && "quickTerminal",
+      preferences.keepHistory && "history",
+      preferences.cloudSync && "cloudSync",
+      preferences.syncFile && "fileSync",
+      preferences.screenReaderMode && "screenReader",
+      preferences.highlights.length > 0 && "highlights",
+      preferences.savedCommands.length > 0 && "savedCommands",
+      preferences.customThemes.length > 0 && "customThemes",
+      workspacesRef.current.length > 0 && "workspaces",
+      tabsRef.current.some((tab) => tab.group) && "tabGroups",
+    ].filter((feature): feature is string => typeof feature === "string");
+    const timer = window.setTimeout(() => void sendUsage({ version, os: platform, arch, language: language(), features }), 60_000);
+    return () => window.clearTimeout(timer);
+  }, [preferences.usageReports, syncsSettings]);
+
+  // Extensions: what they add to the settings is added once, at install; plugins run in
+  // workers of their own (plugins.ts) for as long as this window is open.
+  const [extensions, setExtensions] = useState(loadInstalled);
+  const changeExtensions = useCallback((update: (current: InstalledExtension[]) => InstalledExtension[]) => {
+    setExtensions((current) => {
+      const next = update(current);
+      saveInstalled(next);
+      return next;
+    });
+  }, []);
+  const pluginsRef = useRef(new Map<string, RunningPlugin>());
+  const [pluginCommands, setPluginCommands] = useState<ReadonlyMap<string, Array<{ id: string; label: string }>>>(new Map());
+  const [pluginLogs, setPluginLogs] = useState<ReadonlyMap<string, string[]>>(new Map());
+  const runsPlugins = savesSession && !isTabsWindow;
+  useEffect(() => {
+    if (!runsPlugins) return;
+    const bridge: PluginBridge = {
+      addCommand: (pluginId, id, label) => setPluginCommands((current) => {
+        const own = (current.get(pluginId) ?? []).filter((command) => command.id !== id);
+        return new Map(current).set(pluginId, [...own, { id, label }].slice(0, 50));
+      }),
+      send: (text) => getPane(tabsRef.current.find((tab) => tab.id === activeTabIdRef.current)?.activePaneId)?.write(text),
+      notify: (title, body) => notify(title, body),
+      copy: (text) => void navigator.clipboard?.writeText(text).catch(() => undefined),
+      log: (pluginId, text) => setPluginLogs((current) => new Map(current).set(pluginId, [...(current.get(pluginId) ?? []), text].slice(-50))),
+    };
+    const running = pluginsRef.current;
+    for (const extension of extensions) {
+      if (!extension.enabled || !extension.package.plugin) continue;
+      const plugin = startPlugin(extension, bridge);
+      if (plugin) running.set(extension.id, plugin);
+    }
+    return () => {
+      for (const plugin of running.values()) plugin.stop();
+      running.clear();
+      setPluginCommands(new Map());
+    };
+  }, [extensions, runsPlugins]);
+  const installExtension = useCallback((extension: ExtensionPackage, author: string) => {
+    setPreferences((current) => withExtension(current, extension));
+    changeExtensions((current) => [
+      ...current.filter((item) => item.id !== extension.id),
+      { id: extension.id, name: extension.name, version: extension.version, author, description: extension.description, enabled: true, permissions: permissionsOf(extension), package: extension },
+    ]);
+  }, [changeExtensions]);
+  const uninstallExtension = useCallback((id: string) => {
+    setPreferences((current) => withoutExtension(current, id));
+    changeExtensions((current) => current.filter((item) => item.id !== id));
+    forgetPluginStorage(id);
+    setPluginLogs((current) => {
+      const next = new Map(current);
+      next.delete(id);
+      return next;
+    });
+  }, [changeExtensions]);
+  const toggleExtension = useCallback((id: string, enabled: boolean) => {
+    changeExtensions((current) => current.map((item) => item.id === id ? { ...item, enabled } : item));
+  }, [changeExtensions]);
+
+  // The question about usage counts, once, a little after the start rather than in the way of it.
+  const [askingUsage, setAskingUsage] = useState(false);
+  useEffect(() => {
+    if (!syncsSettings || preferences.usageReports !== "ask") return;
+    const timer = window.setTimeout(() => setAskingUsage(true), 20_000);
+    return () => window.clearTimeout(timer);
+  }, [preferences.usageReports, syncsSettings]);
+
   const openSettingsFile = useCallback(() => {
     const path = settingsFileRef.current?.path;
     if (path) openPath(path, undefined, undefined, preferencesRef.current).catch((error: unknown) => setNotice(String(error)));
@@ -1078,6 +1227,7 @@ export default function App() {
   useEffect(() => {
     const reload = (event: StorageEvent) => {
       if (event.key && isPreferencesKey(event.key)) setPreferences(loadPreferences());
+      if (event.key && isAccountKey(event.key)) setAccount(loadAccount());
     };
     window.addEventListener("storage", reload);
     return () => window.removeEventListener("storage", reload);
@@ -1867,6 +2017,10 @@ export default function App() {
       { id: "log-output", group: t("Terminal"), label: logging.has(activePane?.id ?? "") ? t("Stop logging") : t("Log output to a file…"), icon: <ScrollText size={15} />, keywords: "transcript script session text", run: toggleLog },
       { id: "record-pane", group: t("Terminal"), label: recording.has(activePane?.id ?? "") ? t("Stop recording") : t("Record pane…"), icon: <Video size={15} />, keywords: "asciinema cast demo video capture", run: toggleRecording },
       ...(settingsFile ? [{ id: "settings-file", group: t("Settings"), label: t("Open the settings file"), icon: <FileCode size={15} />, keywords: "json edit text settings.json", run: openSettingsFile }] : []),
+      ...extensions.flatMap((extension) => (pluginCommands.get(extension.id) ?? []).map((command): PaletteCommand => ({
+        id: `plugin-${extension.id}-${command.id}`, group: extension.name, label: command.label, icon: <Blocks size={15} />, keywords: "extension plugin",
+        run: () => pluginsRef.current.get(extension.id)?.run(command.id),
+      }))),
       { id: "search-history", group: t("Terminal"), label: t("Search command history"), icon: <History size={15} />, keywords: "previous commands run again recent", shortcut: keys.searchHistory, run: openHistory },
       { id: "play-recording", group: t("Terminal"), label: t("Play a recording…"), icon: <Play size={15} />, keywords: "asciinema cast replay open", run: () => recordingInputRef.current?.click() },
       { id: "save-last-output", group: t("Terminal"), label: t("Save last command output to a file…"), icon: <FileDown size={15} />, keywords: "export log result", run: () => saveOutput("last") },
@@ -1885,7 +2039,7 @@ export default function App() {
       { id: "keyboard", group: t("App"), label: t("Keyboard shortcuts"), icon: <Keyboard size={15} />, keywords: "keybindings", run: () => openSettings("keyboard") },
       { id: "profiles", group: t("App"), label: t("Profile settings"), icon: <Monitor size={15} />, keywords: "shells wsl ssh custom default", run: () => openSettings("profiles") },
     ];
-  }, [preferences.language, settingsFile, openSettingsFile, activePane?.id, activeTab, adjustFontSize, closeActivePane, closeTab, copyLastOutput, cycleTab, duplicateTab, shiftActiveTab, groupTab, jumpToCommand, keys, openAsAdmin, openNewTab, openSavedWorkspace, openSearch, saveTabsAsWorkspace, workspaces, openSettings, preferences.customThemes, preferences.tabDensity, profiles, removeTabs, resolveProfile, setTabColor, splitActive, toggleBroadcast, togglePaneZoom, watchTab, runSavedCommand, preferences.savedCommands, saveOutput, recentFolders, logging, recording, toggleRecording, openHistory, toggleLog, togglePin, movePaneToNewTab, evenOutPanes, swapActivePane, broadcastAll, toggleBroadcastAll, openPaneFolder, toggleReadOnly, reopenClosedTab, zoomPane]);
+  }, [preferences.language, extensions, pluginCommands, settingsFile, openSettingsFile, activePane?.id, activeTab, adjustFontSize, closeActivePane, closeTab, copyLastOutput, cycleTab, duplicateTab, shiftActiveTab, groupTab, jumpToCommand, keys, openAsAdmin, openNewTab, openSavedWorkspace, openSearch, saveTabsAsWorkspace, workspaces, openSettings, preferences.customThemes, preferences.tabDensity, profiles, removeTabs, resolveProfile, setTabColor, splitActive, toggleBroadcast, togglePaneZoom, watchTab, runSavedCommand, preferences.savedCommands, saveOutput, recentFolders, logging, recording, toggleRecording, openHistory, toggleLog, togglePin, movePaneToNewTab, evenOutPanes, swapActivePane, broadcastAll, toggleBroadcastAll, openPaneFolder, toggleReadOnly, reopenClosedTab, zoomPane]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -2321,6 +2475,10 @@ export default function App() {
           quickTerminalProblem={quickTerminalProblem}
           sync={syncsSettings ? { problem: syncProblem, choose: () => void chooseSyncFile() } : undefined}
           settingsFile={settingsFile ? { ...settingsFile, open: openSettingsFile } : undefined}
+          account={account}
+          onAccountChange={savesSession && !isTabsWindow ? changeAccount : undefined}
+          cloudProblem={cloudProblem}
+          extensions={runsPlugins ? { installed: extensions, account, logs: pluginLogs, onInstall: installExtension, onUninstall: uninstallExtension, onToggle: toggleExtension } : undefined}
           onWorkspacesChange={changeWorkspaces}
           administrator={isAdministrator}
         />
@@ -2338,7 +2496,7 @@ export default function App() {
 
       {confirmation && (
         <div className="overlay overlay--dialog" role="presentation" onMouseDown={() => setConfirmation(null)}>
-          <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" onMouseDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.key === "Escape" && setConfirmation(null)}>
+          <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" onMouseDown={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key !== "Escape") return; event.preventDefault(); setConfirmation(null); }}>
             <h2 id="confirm-title">{confirmation.title}</h2>
             <p>{confirmation.body}</p>
             <form
@@ -2373,6 +2531,13 @@ export default function App() {
 
       {dock && <div className="dock-zone" aria-hidden="true" style={{ left: dock.rect.x, top: dock.rect.y, width: dock.rect.width, height: dock.rect.height }} />}
       {notice && <div className="toast" role="status">{notice}</div>}
+      {askingUsage && preferences.usageReports === "ask" && (
+        <div className="offer offer--wide" role="dialog" aria-label={t("Usage statistics")}>
+          <span>{t("Help improve Shelduck? Once a day, it can send its version, your system and which features are on. Never commands, folders or anything you type.")}</span>
+          <button className="button" type="button" onClick={() => setPreferences((current) => ({ ...current, usageReports: "no" }))}>{t("No thanks")}</button>
+          <button className="button button--primary" type="button" onClick={() => setPreferences((current) => ({ ...current, usageReports: "yes" }))}>{t("Send")}</button>
+        </div>
+      )}
       {workspaceOffer && (
         <div className="offer" role="status">
           <span>{t("This folder has a workspace: “{name}”.", { name: workspaceOffer.name })}</span>

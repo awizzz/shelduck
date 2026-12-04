@@ -4,6 +4,8 @@ declare global {
   interface Window {
     /** "windows", "linux" or "macos", set by the desktop host (src-tauri/src/platform.rs). */
     __SHELDUCK_PLATFORM__?: string;
+    /** "x64" or "arm64", set by the desktop host. */
+    __SHELDUCK_ARCH__?: string;
     /** This machine's name, to tell its folders from a server's in OSC 7 reports. */
     __SHELDUCK_HOST__?: string;
   }
@@ -20,6 +22,7 @@ function detect(): Platform {
 
 export const platform: Platform = detect();
 export const isWindows = platform === "windows";
+export const arch = typeof window !== "undefined" && window.__SHELDUCK_ARCH__ === "arm64" ? "arm64" : "x64";
 
 export const hostName = typeof window !== "undefined" ? window.__SHELDUCK_HOST__ ?? "" : "";
 

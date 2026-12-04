@@ -4,9 +4,10 @@ import type { AppearancePreferences } from "./types";
 /**
  * Settings sync through a file the user picks (src-tauri/src/sync.rs). What belongs to
  * one PC stays on it: Explorer and PATH entries, the starting folder, what opens files
- * (a command that runs), the background image (heavy), and the sync file itself.
+ * (a command that runs), the background image (heavy), the sync file itself, and what this
+ * computer agreed to: syncing through the account, and sending usage counts.
  */
-const LOCAL_ONLY = ["explorerMenu", "pathCommand", "windowsTerminalProfile", "startingFolder", "workingDirectory", "fileOpener", "fileOpenerCommand", "backgroundImage", "syncFile"] as const satisfies ReadonlyArray<keyof AppearancePreferences>;
+const LOCAL_ONLY = ["explorerMenu", "pathCommand", "windowsTerminalProfile", "startingFolder", "workingDirectory", "fileOpener", "fileOpenerCommand", "backgroundImage", "syncFile", "cloudSync", "usageReports"] as const satisfies ReadonlyArray<keyof AppearancePreferences>;
 
 const STATE_KEY = "shelduck.sync.v1";
 

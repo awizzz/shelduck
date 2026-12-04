@@ -31,7 +31,7 @@ Download the latest installer from [Releases](https://github.com/awizzz/shelduck
 Releases are not code-signed yet, so Windows SmartScreen may warn you the first time. Check the file against `SHA256SUMS.txt` from the same release before you continue:
 
 ```powershell
-Get-FileHash '.\Shelduck_3.4.0_x64-setup.exe' -Algorithm SHA256
+Get-FileHash '.\Shelduck_3.5.0_x64-setup.exe' -Algorithm SHA256
 ```
 
 With winget, which comes with Windows 11 and current Windows 10. `--scope user` picks the per-user setup and `--scope machine` the MSI, and `winget upgrade Awizz.Shelduck` follows new releases:
@@ -58,9 +58,9 @@ From the same [Releases](https://github.com/awizzz/shelduck/releases/latest) pag
 - `arm64` and `aarch64` versions of the three for 64-bit Arm machines
 
 ```sh
-sudo apt install ./Shelduck_3.4.0_amd64.deb
-sudo dnf install ./Shelduck-3.4.0-1.x86_64.rpm
-chmod +x Shelduck_3.4.0_amd64.AppImage && ./Shelduck_3.4.0_amd64.AppImage
+sudo apt install ./Shelduck_3.5.0_amd64.deb
+sudo dnf install ./Shelduck-3.5.0-1.x86_64.rpm
+chmod +x Shelduck_3.5.0_amd64.AppImage && ./Shelduck_3.5.0_amd64.AppImage
 ```
 
 To get updates with the rest of the system, add Shelduck's repository instead. On Debian, Ubuntu and their relatives:
@@ -164,6 +164,8 @@ deploy production eu
 - **A quick terminal on a shortcut.** `` Win+` `` drops a terminal down from the top of the screen over any app, and puts it away again. It keeps its own tabs, and its height and shortcut are yours to pick. On Linux it works on X11, and on Wayland with desktops that offer global shortcuts to apps (KDE Plasma 6, GNOME 48 and later), which ask you to confirm the shortcut once.
 - **Eleven themes, and 850 more in a gallery**: Nord, Rosé Pine, Catppuccin, Solarized, Kanagawa, GitHub and the rest, searchable and sorted into dark and light. Click one and the terminal wears it at once. You can also import schemes from Windows Terminal or iTerm2, and **edit any theme**: change its 16 colors, background, text and accent with a live preview, get warned when a color is hard to read, and export the result for Windows Terminal. The window chrome follows the terminal colors, so a light theme gives you a light app, and Follow Windows switches between a dark and a light theme with Windows' app mode. You can also pick an accent color, adjust transparency, and choose a Mica, solid or image background. The image can be a photo or an animated GIF, dimmed, blurred and fitted to the window as you like.
 - **In English or French**, following Windows or your desktop, or picked in Settings.
+- **Extensions.** Themes, saved commands, highlights and plugins other people made, found and installed in Settings > Extensions. A plugin runs apart from the terminal and only does what you allow it to: see [making an extension](docs/extensions.md) to write one.
+- **An account, if you want one.** Sign in with GitHub to keep your settings the same on every computer without a sync file, and to publish extensions. Nothing needs an account otherwise.
 - **Settings without a config file, and on every PC.** Fonts, cursor, padding, scrollback, profiles, starting folder and shortcuts, all found from one search box, and every change applies immediately. Point Sync settings at a file in OneDrive, Dropbox or a Git repository, and your other PCs get the same themes, shortcuts and saved commands, with no account, or save a backup file and restore it when you need it. If you'd rather type, every setting is in a `settings.json` that Shelduck keeps in step with the window.
 - **For everyone.** Screen reader support for Narrator, NVDA and JAWS, which also hear when a long command ends or one fails, two high contrast themes that keep every color at 7:1, and terminals that follow Windows' contrast themes on their own.
 - **Safe paste.** Pasting several lines shows exactly what will run before it reaches the shell, lets you change it, or joins a command a web page broke over several lines back into one. A single pasted line never runs on its own.
@@ -220,7 +222,7 @@ All of these except going to a tab by number, moving between panes and opening l
 
 ## What's next
 
-Next up: more languages, more of kitty's image protocol, and the quick terminal and self-installing updates on macOS. See the [roadmap](docs/roadmap.md), and open an issue for anything you'd like to see.
+Next up: more for plugins, more languages, more of kitty's image protocol, and the quick terminal and self-installing updates on macOS. See the [roadmap](docs/roadmap.md), and open an issue for anything you'd like to see.
 
 ## Build from source
 

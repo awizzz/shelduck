@@ -189,6 +189,10 @@ export interface AppearancePreferences {
   restoreSession: boolean;
   /** Commands run in any pane are kept for the palette's history. */
   keepHistory: boolean;
+  /** Settings kept in step through the signed-in account. */
+  cloudSync: boolean;
+  /** Whether this computer sends the daily usage counts: asked once, off until then. */
+  usageReports: "ask" | "yes" | "no";
   /** A screen reader hears when a long command finishes, or any command fails. */
   announceCommands: boolean;
   /** Restored panes show what they last printed. */

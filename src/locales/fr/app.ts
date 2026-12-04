@@ -354,6 +354,23 @@ const app: Record<string, string> = {
   "This folder has a workspace: “{name}”.": "Ce dossier a un espace de travail : « {name} ».",
   "Open its tabs": "Ouvrir ses onglets",
   "Not now": "Pas maintenant",
+
+  // The account, sync through it, and usage counts.
+  "Signed out: the session ended. Sign in again in Settings.": "Déconnecté : la session a pris fin. Reconnectez-vous dans les Paramètres.",
+  "Usage statistics": "Statistiques d’utilisation",
+  "Help improve Shelduck? Once a day, it can send its version, your system and which features are on. Never commands, folders or anything you type.": "Aider à améliorer Shelduck ? Une fois par jour, il peut envoyer sa version, votre système et les fonctions activées. Jamais de commandes, de dossiers ni rien de ce que vous tapez.",
+  "No thanks": "Non merci",
+  "Send": "Envoyer",
+  "Shelduck's service can't be reached. Check the connection.": "Le service de Shelduck est injoignable. Vérifiez la connexion.",
+  "Signing in was stopped.": "La connexion a été interrompue.",
+  "GitHub said no: you're not signed in.": "GitHub a refusé : vous n’êtes pas connecté.",
+  "The code expired. Try again.": "Le code a expiré. Réessayez.",
+  "Signing in isn't set up on this server yet.": "La connexion n’est pas encore configurée sur ce serveur.",
+  "Too many tries. Wait a minute.": "Trop d’essais. Patientez une minute.",
+  "Sign in first.": "Connectez-vous d’abord.",
+  "These settings are too large to sync.": "Ces paramètres sont trop volumineux pour être synchronisés.",
+  "Something went wrong on the server.": "Un problème est survenu sur le serveur.",
+  "GitHub didn't answer as expected.": "GitHub n’a pas répondu comme prévu.",
 };
 
 export default app;

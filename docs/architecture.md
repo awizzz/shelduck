@@ -267,6 +267,8 @@ The terminal finds the interpreter next to its own executable. `scripts/build-si
 | `recording.ts`, `components/RecordingPlayer.tsx` | Recording a pane as an asciinema file (asciicast v2: what the shell printed, with its timing), reading versions 1 to 3, and playing one back in a pane of its own. The file is written by `save.rs`, like a log. |
 | `screens.ts` | Each pane's last screen in IndexedDB, for restored sessions. |
 | `history.ts` | The command history the palette searches: each command run in a pane, once, newest first, with its folder and shell, in local storage. The shells report the line as typed (OSC 633;E) or mark where the prompt ends (OSC 133;B). |
+| `cloud.ts` | Shelduck's service (`server/`): signing in with GitHub (the device flow runs on the server, so the GitHub token never reaches the app), settings synced through the account, and the daily usage counts for people who said yes. |
+| `extensions.ts`, `plugins.ts`, `components/ExtensionsPage.tsx` | Extensions from the registry: what they add to the settings is tagged with their id, so uninstalling takes exactly that away. A plugin runs in a worker made from a blob, whose network functions are removed before its code runs; every call it makes is a message the window checks against the permissions agreed to. |
 | `background.ts`, `components/BackgroundImage.tsx` | The background image: the file kept in IndexedDB as it was chosen, how much of it shows around and behind the terminal, the layer that draws it and its preview in Settings. |
 | `webgl.ts` | Loading xterm.js's WebGL renderer, and two corrections to what it draws on a see-through terminal. |
 | `tabWatch.ts` | Watching a tab for output or for silence. |

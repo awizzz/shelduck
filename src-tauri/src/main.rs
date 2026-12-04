@@ -4,6 +4,7 @@ mod cmdline;
 mod custom;
 mod defterm;
 mod elevation;
+mod extension;
 mod files;
 mod former;
 mod history;
@@ -204,6 +205,7 @@ fn main() {
             sync::settings_file_path,
             upload::upload_files,
             profiles::home_folder,
+            extension::read_extension_folder,
             pty::attach_session,
             windows::move_tab,
             windows::window_under_cursor,
