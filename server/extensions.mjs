@@ -6,7 +6,7 @@ const MAX_CODE = 512 * 1024;
 const ID = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const VERSION = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/;
 export const PERMISSIONS = ["terminal:read", "terminal:write", "notifications", "clipboard"];
-const LIMITS = { themes: 20, savedCommands: 50, highlights: 50, profiles: 10 };
+const LIMITS = { themes: 20, savedCommands: 50, highlights: 50 };
 
 export function compareVersions(a, b) {
   const [x, y] = [a, b].map((version) => VERSION.exec(version).slice(1).map(Number));
