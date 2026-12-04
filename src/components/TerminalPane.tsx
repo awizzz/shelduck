@@ -20,6 +20,7 @@ import { editedPaste, isPaste, isTerminalReport, joinPastedLines, pasteLineCount
 import { previewSession } from "../preview-session";
 import { startLog, type PaneLog } from "../paneLog";
 import { startRecorder, type Recorder } from "../recording";
+import { kittyGraphics } from "../kittyGraphics";
 import { commandInput } from "../savedCommands";
 import { commandMarkdown, formatElapsed } from "../notify";
 import { mix } from "../color";
@@ -695,12 +696,17 @@ export default function TerminalPane({
 
     if (isTauri()) {
       const channel = new Channel<PtyEvent>();
+      // Kitty images become iTerm2 ones, which xterm.js draws; with images off they're dropped.
+      const kitty = kittyGraphics((reply) => {
+        if (preferencesRef.current.terminalImages) writeRaw(reply);
+      });
       channel.onmessage = (message) => {
         if (disposed) return;
         if (message.event === "output" && message.data.chunk) {
+          const chunk = kitty.transform(message.data.chunk);
           // Ready once xterm has taken the text in; it is drawn on the next frame.
-          if (!drawn && drawsText(message.data.chunk)) terminal.write(message.data.chunk, ready);
-          else terminal.write(message.data.chunk);
+          if (!drawn && drawsText(chunk)) terminal.write(chunk, ready);
+          else terminal.write(chunk);
           recorderRef.current?.output(message.data.chunk);
           if (!visibleRef.current) callbacksRef.current.onActivity();
           callbacksRef.current.onOutput?.();
