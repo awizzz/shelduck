@@ -145,12 +145,15 @@ fn sources(home: &Path) -> Vec<(&'static str, PathBuf, Format)> {
     vec![
         (
             "Shelduck",
-            data.join(if cfg!(windows) {
-                "Shelduck"
-            } else {
-                "shelduck"
-            })
-            .join("history.txt"),
+            crate::portable::shell_dir()
+                .unwrap_or_else(|| {
+                    data.join(if cfg!(windows) {
+                        "Shelduck"
+                    } else {
+                        "shelduck"
+                    })
+                })
+                .join("history.txt"),
             Format::Lines,
         ),
         ("PowerShell", powershell, Format::PowerShell),

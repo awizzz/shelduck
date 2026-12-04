@@ -25,7 +25,7 @@ Download the latest installer from [Releases](https://github.com/awizzz/shelduck
 
 - `Shelduck_<version>_x64-setup.exe`: per-user installer (recommended)
 - `Shelduck_<version>_x64_en-US.msi`: MSI for managed machines
-- `Shelduck-<version>-windows-x64-portable.zip`: no installation, just unzip and run
+- `Shelduck-<version>-windows-x64-portable.zip`: no installation, just unzip and run. Settings, tabs and history stay in its `data` folder, so it can live on a USB stick; the first start copies the settings of an installed Shelduck
 - `Shelduck_<version>_arm64-setup.exe` and `Shelduck-<version>-windows-arm64-portable.zip`: the same for Windows on Arm (Snapdragon laptops, Surface Pro X)
 
 Releases are not code-signed yet, so Windows SmartScreen may warn you the first time. Check the file against `SHA256SUMS.txt` from the same release before you continue:
@@ -40,7 +40,7 @@ With winget, which comes with Windows 11 and current Windows 10. `--scope user` 
 winget install Awizz.Shelduck
 ```
 
-With [Scoop](https://scoop.sh), which installs the portable version and adds the `shelduck` command. `scoop update shelduck` follows new releases:
+With [Scoop](https://scoop.sh), which installs the portable version, keeps its settings across updates and adds the `shelduck` command. `scoop update shelduck` follows new releases:
 
 ```powershell
 scoop install https://github.com/awizzz/shelduck/releases/latest/download/shelduck.json

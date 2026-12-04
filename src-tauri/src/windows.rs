@@ -57,6 +57,8 @@ pub fn open_window(app: &AppHandle, transfer: Option<&str>) -> tauri::Result<Web
         if let Some(dir) = crate::elevation::admin_data_dir(app) {
             builder = builder.data_directory(dir);
         }
+    } else if let Some(dir) = crate::portable::webview_dir() {
+        builder = builder.data_directory(dir);
     }
     builder.initialization_script(script).build()
 }

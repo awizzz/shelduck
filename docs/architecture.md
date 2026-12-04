@@ -37,6 +37,7 @@ scripts/             sidecar build, icon font subset, preview recording, theme g
 | `elevation.rs` | Admin windows: whether this copy runs elevated, starting an elevated copy through UAC, and building the main window, with web data of its own in an admin copy. |
 | `save.rs` | Saving a pane's output to a text file the user picks, at once or as a log that grows until it's stopped, or as an asciinema recording. |
 | `history.rs` | The commands the shells kept in their own history files (the Shelduck shell, PowerShell, bash, zsh, fish), read from the end of each, for the palette's history. |
+| `portable.rs` | A portable copy: with a `data` folder next to the executable, every window's web data, the profiles, the shell-integration scripts and the Shelduck shell's history go there, and the first start copies the installed app's settings in. It runs as its own app (`dev.awizz.shelduck.portable`), so an installed Shelduck that's open doesn't take its launches. |
 | `sync.rs` | Settings sync: the file dialog to pick the file, and reading and writing it (through a temporary file, so a sync client never uploads half of it). |
 | `tray.rs` | The notification area icon, while the quick terminal keeps the app running without a window. |
 | `quick.rs` | The quick terminal: its global shortcut, registered on a thread of its own, and the window that drops down from the top of the screen. |

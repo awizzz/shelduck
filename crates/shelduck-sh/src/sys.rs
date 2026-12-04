@@ -232,6 +232,10 @@ pub fn terminal_width() -> usize {
 
 /// Where Shelduck keeps its history and folder ranks: `%APPDATA%\Shelduck` on Windows.
 pub fn data_dir() -> PathBuf {
+    // Set by a portable Shelduck, which keeps everything in its own folder.
+    if let Some(dir) = std::env::var_os("SHELDUCK_DATA_DIR").filter(|dir| !dir.is_empty()) {
+        return PathBuf::from(dir);
+    }
     let base = if cfg!(windows) {
         std::env::var_os("APPDATA")
             .map(PathBuf::from)

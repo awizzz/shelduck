@@ -181,7 +181,12 @@ pub fn toggle(app: &AppHandle) {
             let _ = app.emit_to(LABEL, "quick-terminal-show", ());
         }
         None => {
-            let built = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
+            let mut builder =
+                WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()));
+            if let Some(dir) = crate::portable::webview_dir() {
+                builder = builder.data_directory(dir);
+            }
+            let built = builder
                 .title("Shelduck")
                 .decorations(false)
                 .transparent(true)

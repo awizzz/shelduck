@@ -46,7 +46,7 @@ pub fn adopt_settings() {
 
 /// Copies `former` to `current` unless `current` is there already. The copy is built
 /// next to it and renamed at the end, so `current` is either complete or missing.
-fn adopt(former: &Path, current: &Path) -> io::Result<()> {
+pub fn adopt(former: &Path, current: &Path) -> io::Result<()> {
     if current.exists() || !former.is_dir() {
         return Ok(());
     }

@@ -10,6 +10,7 @@ mod history;
 mod integration;
 mod launcher;
 mod platform;
+mod portable;
 mod profiles;
 mod pty;
 mod quick;
@@ -99,7 +100,12 @@ fn main() {
         defterm::uninstall();
         return;
     }
-    former::adopt_settings();
+    // Before the web view opens its storage.
+    if portable::folder().is_some() {
+        portable::adopt_installed();
+    } else {
+        former::adopt_settings();
+    }
     // Before the single-instance check, which would hand this launch to an open window.
     if std::env::args().nth(1).as_deref() == Some(elevation::EXPLORER_FLAG) {
         let args: Vec<String> = std::env::args().collect();
@@ -124,17 +130,11 @@ fn main() {
         .manage(windows::Transfers::default())
         .manage(save::Logs::default())
         .setup(move |app| {
-            let path = app
-                .path()
-                .app_config_dir()
-                .ok()
+            let path = portable::or(app.path().app_config_dir().ok())
                 .map(|directory| directory.join("custom-profiles.json"));
             app.manage(profiles::EarlyDetection::start(path.clone()));
             app.manage(custom::CustomProfiles::new(path));
-            let scripts = app
-                .path()
-                .app_local_data_dir()
-                .ok()
+            let scripts = portable::or(app.path().app_local_data_dir().ok())
                 .map(|directory| directory.join("shell-integration"));
             app.manage(integration::Scripts::new(scripts));
             app.manage(quick::QuickTerminal::new(app.handle().clone()));
@@ -195,6 +195,7 @@ fn main() {
             save::append_log,
             save::stop_log,
             history::shell_history,
+            portable::portable_folder,
             sync::choose_sync_file,
             sync::read_sync_file,
             sync::write_sync_file,
@@ -206,6 +207,14 @@ fn main() {
             windows::restore_windows,
             windows::terminal_window_count,
         ])
-        .run(tauri::generate_context!())
+        .run(context())
         .expect("error while running Shelduck");
+}
+
+fn context() -> tauri::Context {
+    let mut context = tauri::generate_context!();
+    if portable::folder().is_some() {
+        context.config_mut().identifier = portable::IDENTIFIER.to_owned();
+    }
+    context
 }

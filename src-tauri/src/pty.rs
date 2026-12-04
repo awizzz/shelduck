@@ -355,6 +355,10 @@ pub async fn start_session(
     command.env("TERM_PROGRAM", "Shelduck");
     command.env("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION"));
     command.env("SHELDUCK_TERMINAL", "1");
+    // The Shelduck shell of a portable copy keeps its history in the copy's folder.
+    if let Some(dir) = crate::portable::shell_dir() {
+        command.env("SHELDUCK_DATA_DIR", dir);
+    }
     // The name before 3.0, which prompts and scripts written back then still test.
     command.env("NEBULA_TERMINAL", "1");
     for (name, value) in integration {

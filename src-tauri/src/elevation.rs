@@ -90,10 +90,7 @@ pub fn is_admin_copy() -> bool {
 const REQUESTS: &str = "administrator-requests";
 
 fn requests_dir(app: &AppHandle) -> Option<PathBuf> {
-    app.path()
-        .app_local_data_dir()
-        .ok()
-        .map(|dir| dir.join(REQUESTS))
+    crate::portable::or(app.path().app_local_data_dir().ok()).map(|dir| dir.join(REQUESTS))
 }
 
 /// Writes a request and returns its id and file.
@@ -171,6 +168,8 @@ pub fn create_window(app: &tauri::App, administrator: bool) -> tauri::Result<()>
         if let Some(dir) = admin_data_dir(app.handle()) {
             builder = builder.data_directory(dir);
         }
+    } else if let Some(dir) = crate::portable::webview_dir() {
+        builder = builder.data_directory(dir);
     }
     builder.build()?;
     Ok(())
@@ -178,10 +177,7 @@ pub fn create_window(app: &tauri::App, administrator: bool) -> tauri::Result<()>
 
 /// Where the windows of an admin copy keep their web data.
 pub fn admin_data_dir(app: &AppHandle) -> Option<PathBuf> {
-    app.path()
-        .app_local_data_dir()
-        .ok()
-        .map(|dir| dir.join(DATA_FOLDER))
+    crate::portable::or(app.path().app_local_data_dir().ok()).map(|dir| dir.join(DATA_FOLDER))
 }
 
 /// Opens an admin window on `profile_id`, through UAC. Fails with "cancelled" when the

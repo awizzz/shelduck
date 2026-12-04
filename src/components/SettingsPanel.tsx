@@ -1,5 +1,6 @@
 import { Fragment, createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
 import { Check, ChevronRight, Globe, Info, Keyboard, Monitor, Paintbrush, Palette, Pencil, Plus, RotateCcw, Search, SquareTerminal, ToggleRight, Trash, X } from "lucide-react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { version } from "../../package.json";
 import appIcon from "../assets/icon.svg";
 import { deleteCustomProfile, draftOf, listCustomProfiles, newDraft, saveCustomProfile, splitArguments, sshCommand } from "../customProfiles";
@@ -124,6 +125,16 @@ type UpdateState =
   | { kind: "error"; message: string; update?: UpdateInfo };
 
 /** "Check now", and what it found. */
+/** Where a portable copy keeps everything, or nothing for an installed one. */
+function usePortableFolder(): string | null {
+  const [folder, setFolder] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isTauri()) return;
+    void invoke<string | null>("portable_folder").then(setFolder, () => undefined);
+  }, []);
+  return folder;
+}
+
 function UpdateCheck() {
   const [state, setState] = useState<UpdateState>({ kind: "idle" });
   const errorText = (reason: unknown) => reason instanceof Error ? reason.message : String(reason);
@@ -657,6 +668,7 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
     setFound(!searching || Boolean(scrollRef.current?.querySelector(".group:not(.is-filtered), .row--match")));
   });
   const [message, setMessage] = useState<{ tone: "error" | "info"; text: string } | null>(null);
+  const portableFolder = usePortableFolder();
   /** The workspace whose start commands are shown. */
   const [commandsOf, setCommandsOf] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -1298,7 +1310,8 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                   <img src={appIcon} alt="" width={64} height={64} />
                   <div>
                     <h2>Shelduck</h2>
-                    <p>Version {version}</p>
+                    <p>Version {version}{portableFolder ? " · portable" : ""}</p>
+                    {portableFolder && <p className="about__portable">Settings, tabs, profiles and history are kept next to the app, in <code>{portableFolder}</code>. Copy the app's folder to take them along.</p>}
                   </div>
                 </div>
                 <Group title="Updates">
