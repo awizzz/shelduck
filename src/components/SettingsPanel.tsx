@@ -763,7 +763,11 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
   useEffect(() => {
     if (!open) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) onCloseRef.current();
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      // WebKitGTK sends a keypress for Escape after this keydown, to whatever has the focus by
+      // then: the terminal, once the panel is gone. Without this, the shell gets an Escape.
+      event.preventDefault();
+      onCloseRef.current();
     };
     window.addEventListener("keydown", closeOnEscape);
     requestAnimationFrame(() => panelRef.current?.querySelector<HTMLButtonElement>(".settings__nav [aria-current='page']")?.focus());

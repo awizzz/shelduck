@@ -2496,7 +2496,7 @@ export default function App() {
 
       {confirmation && (
         <div className="overlay overlay--dialog" role="presentation" onMouseDown={() => setConfirmation(null)}>
-          <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" onMouseDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.key === "Escape" && setConfirmation(null)}>
+          <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" onMouseDown={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key !== "Escape") return; event.preventDefault(); setConfirmation(null); }}>
             <h2 id="confirm-title">{confirmation.title}</h2>
             <p>{confirmation.body}</p>
             <form

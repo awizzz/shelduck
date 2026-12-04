@@ -75,7 +75,7 @@ export default function SearchBar({ open, query, options, result, onQueryChange,
           }
           if (event.key === "Enter" && event.shiftKey) onPrevious();
           else if (event.key === "Enter") onNext();
-          else if (event.key === "Escape") onClose();
+          else if (event.key === "Escape") { event.preventDefault(); onClose(); }
         }}
       />
       <div className="find__toggles" role="group" aria-label={t("Find options")}>
