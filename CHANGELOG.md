@@ -1,12 +1,18 @@
 # Changelog
 
-## Unreleased
+## 3.5.0
+
+Extensions and plugins, an account to sync your settings, and usage statistics if you say yes.
 
 ### Added
 
 - extensions: themes, saved commands, highlights and plugins made by other people, found, installed, updated and reported in Settings > Extensions. A plugin is JavaScript that runs apart from the terminal, in a worker with no network and no files, and only does what you allow when you install it: add commands to the palette, hear of finished commands, type in the pane in front, notify, copy. [Making an extension](docs/extensions.md) shows how to write one, and you publish it from the same page
 - an account, if you want one: sign in with GitHub in Settings > Account to keep your settings the same on every computer, without a sync file, and to publish extensions. Shelduck learns your GitHub name and picture; deleting the account deletes what the service kept
 - anonymous usage statistics, off unless you say yes: once a day, the version, the system, the language and which features are on, never commands, folders or what you type. Shelduck asks once, and Settings > Account changes your answer
+
+### Fixed
+
+- on Linux, closing Settings, Find or a dialog with `Escape` also sent an Escape to the shell, which ate the next letter you typed
 
 
 Shelduck in French, kitty images, files dropped on SSH panes, settings as JSON, workspaces that find you, and a first macOS build.
