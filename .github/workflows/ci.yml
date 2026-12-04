@@ -104,6 +104,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Test the service
+        run: node --test --no-warnings server/app.test.mjs
+
       - name: Stage the Shelduck interpreter for Tauri
         run: node scripts/build-sidecar.mjs
 
