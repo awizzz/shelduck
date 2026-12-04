@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPaste, isTerminalReport, pasteLineCount, quoteDroppedPath, trimSingleLinePaste } from "./terminalInput";
+import { editedPaste, isPaste, isTerminalReport, joinPastedLines, pasteLineCount, quoteDroppedPath, trimSingleLinePaste } from "./terminalInput";
 import type { ProfileKind, TerminalProfile } from "./types";
 
 const profile = (kind: ProfileKind, executable?: string): TerminalProfile => ({
@@ -60,5 +60,20 @@ describe("isTerminalReport", () => {
     for (const input of ["a", "\r", "\x7f", "\x03", "\x1b", "\x1b[A", "\x1bOA", "\x1b[1;5C", "\x1b[3~", "\x1b[15~", "\x1b[Z", "\x1bOR", "\x1bP", "\x1b]", "\x1bc", "\x1b[200~echo \x1b[I\x1b[201~", "ls -la\r"]) {
       expect(isTerminalReport(input), JSON.stringify(input)).toBe(false);
     }
+  });
+});
+
+describe("editing a paste", () => {
+  it("joins broken lines into one command", () => {
+    expect(joinPastedLines("docker run \\\n  --rm \\\n  -p 8080:80 nginx\n")).toBe("docker run --rm -p 8080:80 nginx");
+    expect(joinPastedLines("Get-Process `\r\n  | Sort-Object CPU")).toBe("Get-Process | Sort-Object CPU");
+    expect(joinPastedLines("dir ^\n  /s")).toBe("dir /s");
+  });
+
+  it("sends the edited text as xterm would have", () => {
+    const bracketed = "\x1b[200~ls\rpwd\r\x1b[201~";
+    expect(editedPaste(bracketed, "ls -la\npwd")).toBe("\x1b[200~ls -la\rpwd\x1b[201~");
+    expect(editedPaste("ls\rpwd\r", "ls; pwd")).toBe("ls; pwd");
+    expect(editedPaste(bracketed, "ls -la\n")).toBe("\x1b[200~ls -la\x1b[201~");
   });
 });

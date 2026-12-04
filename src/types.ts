@@ -19,6 +19,8 @@ export interface TerminalProfile {
   /** Program and arguments, for display only. */
   commandLine?: string | null;
   accent: string;
+  /** The icon picked for a custom profile or SSH connection (see ProfileIcon). */
+  icon?: string;
 }
 
 /** A profile added in Settings, as stored by the desktop host. */
@@ -35,6 +37,7 @@ export interface CustomProfile {
   ssh?: SshConnection | null;
   /** Its environment variables as `NAME=value` lines, for editing. */
   environment?: string;
+  icon?: string | null;
 }
 
 export interface SshConnection {
@@ -69,6 +72,7 @@ export interface CustomProfileDraft {
   ssh: SshDraft;
   /** `NAME=value` lines, for programs and SSH connections alike. */
   environment: string;
+  icon: string | null;
 }
 
 export type CustomProfileField = "name" | "executable" | "arguments" | "cwd" | "accent" | "environment" | keyof SshDraft;
@@ -182,6 +186,8 @@ export interface AppearancePreferences {
   restoreSession: boolean;
   /** Commands run in any pane are kept for the palette's history. */
   keepHistory: boolean;
+  /** A screen reader hears when a long command finishes, or any command fails. */
+  announceCommands: boolean;
   /** Restored panes show what they last printed. */
   restoreScreens: boolean;
   /** An SSH connection that drops (ssh exits with 255) starts again after a countdown. */
@@ -286,6 +292,15 @@ export interface TerminalPaneModel {
 
 export type TabWatch = "output" | "silence";
 
+/** Tabs gathered under a name and a color in the tab list. Each of its tabs carries it. */
+export interface TabGroup {
+  id: string;
+  name: string;
+  color: TabColor;
+  /** Its tabs are hidden in the list, except the one in front. */
+  folded?: boolean;
+}
+
 export interface TerminalTab {
   id: string;
   /** The shell's latest title, or the profile name. */
@@ -305,6 +320,8 @@ export interface TerminalTab {
   watch?: TabWatch;
   /** Kept on the left with the other pinned tabs, and closed only once unpinned. */
   pinned?: boolean;
+  /** The group it's in. Pinned tabs are in none. */
+  group?: TabGroup;
 }
 
 export interface PersistedPane {
@@ -320,6 +337,7 @@ export interface PersistedTab {
   customTitle?: string;
   color?: TabColor;
   pinned?: boolean;
+  group?: TabGroup;
   /** Index of the active pane in reading order. */
   activePaneIndex: number;
   /** Version 3. */

@@ -18,7 +18,7 @@ import Keys from "./Keys";
 import Segmented from "./Segmented";
 import ThemeSection from "./ThemeSection";
 import { describe as describeWorkspace, renamed, withPaneCommand, workspacePanes, type Workspace } from "../workspaces";
-import ProfileIcon from "./ProfileIcon";
+import ProfileIcon, { profileIcons } from "./ProfileIcon";
 import type { AppearancePreferences, CustomProfile, CustomProfileDraft, CustomProfileField, DefaultTerminal, KeybindingPreferences, Launchers, ProfileFieldError, ProfileLook, SavedCommand, SshDraft, TerminalProfile } from "../types";
 import { savedCommandLabel } from "../savedCommands";
 import { backupDocument, readBackup, type Backup } from "../backup";
@@ -362,7 +362,7 @@ function ProfileRow({ profile, preferences, onChange }: LookProps & { profile: T
   return (
     <>
       <div className={`shell-row shell-row--actions ${profile.available ? "" : "is-missing"}`}>
-        <ProfileIcon kind={profile.kind} accent={profile.accent} size={20} />
+        <ProfileIcon kind={profile.kind} accent={profile.accent} icon={profile.icon} size={20} />
         <div className="row__text">
           <span className="row__label">{profile.name}</span>
           <span className="row__description" title={profile.commandLine ?? profile.executable ?? undefined}>{profile.available ? profile.commandLine ?? profile.executable : missing}</span>
@@ -461,7 +461,7 @@ function ProfileEditor({ initial, onSave, onCancel }: { initial: CustomProfileDr
       }}
     >
       <div className="profile-editor__head">
-        <ProfileIcon kind={ssh ? "ssh" : "custom"} accent={HEX_COLOR.test(accent) ? accent : undefined} size={20} />
+        <ProfileIcon kind={ssh ? "ssh" : "custom"} accent={HEX_COLOR.test(accent) ? accent : undefined} icon={draft.icon} size={20} />
         <span className="row__label">{initial.id ? (ssh ? "Edit connection" : "Edit profile") : (ssh ? "New SSH connection" : "New profile")}</span>
         <Segmented label="Profile type" value={draft.kind} onChange={(kind) => { setDraft((current) => ({ ...current, kind })); setError(null); }} options={[{ value: "program", label: "Program" }, { value: "ssh", label: "SSH connection" }]} />
       </div>
@@ -544,6 +544,19 @@ function ProfileEditor({ initial, onSave, onCancel }: { initial: CustomProfileDr
         </div>
       </EditorField>
 
+      <EditorField id={`${id}-icon`} label="Icon">
+        <div className="icon-choices" role="radiogroup" aria-labelledby={`${id}-icon-label`} id={`${id}-icon`}>
+          <button type="button" role="radio" aria-checked={!draft.icon} title="The usual one" aria-label="The usual icon" className="icon-choice" onClick={() => setDraft((current) => ({ ...current, icon: null }))}>
+            <ProfileIcon kind={ssh ? "ssh" : "custom"} accent={HEX_COLOR.test(accent) ? accent : undefined} size={20} />
+          </button>
+          {profileIcons.map(({ id: icon, label }) => (
+            <button key={icon} type="button" role="radio" aria-checked={draft.icon === icon} title={label} aria-label={label} className="icon-choice" onClick={() => setDraft((current) => ({ ...current, icon }))}>
+              <ProfileIcon kind={ssh ? "ssh" : "custom"} accent={HEX_COLOR.test(accent) ? accent : undefined} icon={icon} size={20} />
+            </button>
+          ))}
+        </div>
+      </EditorField>
+
       <div className="profile-editor__footer">
         {error && error.field === null && <p className="field-note field-note--error" role="alert">{error.message}</p>}
         <div className="button-row">
@@ -619,7 +632,7 @@ function CustomProfilesGroup({ profiles, defaultProfileId, onDefaultRemoved, onP
         return (
           <Fragment key={entry.id}>
           <div className={`shell-row shell-row--actions ${available ? "" : "is-missing"}`}>
-            <ProfileIcon kind={entry.ssh ? "ssh" : "custom"} accent={entry.accent} size={20} />
+            <ProfileIcon kind={entry.ssh ? "ssh" : "custom"} accent={entry.accent} icon={entry.icon} size={20} />
             <div className="row__text">
               <span className="row__label">{entry.name}</span>
               <span className={`row__description ${available ? "" : "row__description--warning"}`} title={command}>{available ? command : missing}</span>
@@ -988,6 +1001,9 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                   <Row label="Screen reader support" description={`${isWindows ? "Narrator, NVDA and JAWS" : "Orca and other screen readers"} can read the output and follow the cursor. Uses a little more memory and time per line.`}>
                     <Switch label="Screen reader support" checked={preferences.screenReaderMode} onChange={(value) => patch("screenReaderMode", value)} />
                   </Row>
+                  <Row label="Say when commands finish" description="A screen reader hears when a command that ran 3 seconds or more ends, and when any command fails, whatever tab it's in.">
+                    <Switch label="Say when commands finish" checked={preferences.announceCommands} onChange={(value) => patch("announceCommands", value)} />
+                  </Row>
                   {isWindows && (
                     <Row label="Follow Windows contrast themes" description="When a contrast theme is on in Windows, terminals use High Contrast Dark or Light, whatever their own theme.">
                       <Switch label="Follow Windows contrast themes" checked={preferences.followContrastThemes} onChange={(value) => patch("followContrastThemes", value)} />
@@ -1116,12 +1132,11 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                     </select>
                   </Row>
                 </Group>
-                {isWindows && <>
                 <Group title="Quick terminal" description={administrator ? "Change this from an ordinary window." : undefined}>
                   <Row label="Quick terminal" description="A shortcut drops a terminal down from the top of the screen, over whatever you're doing, and the same shortcut puts it away. It has tabs of its own and works while Shelduck is open.">
                     <Switch label="Quick terminal" checked={preferences.quickTerminal} disabled={administrator} onChange={(value) => patch("quickTerminal", value)} />
                   </Row>
-                  <Row label="Shortcut" description={quickTerminalProblem ?? "Works whatever app is in front."} error={quickTerminalProblem !== null && preferences.quickTerminal}>
+                  <Row label="Shortcut" description={quickTerminalProblem ?? (isWindows ? "Works whatever app is in front." : "Works whatever app is in front. On Wayland your desktop asks you to confirm it once, and you change it later in its own shortcut settings.")} error={quickTerminalProblem !== null && preferences.quickTerminal}>
                     <GlobalShortcutRecorder value={preferences.quickTerminalShortcut} disabled={administrator || !preferences.quickTerminal} onChange={(value) => patch("quickTerminalShortcut", value)} />
                   </Row>
                   <Row label="Height">
@@ -1139,6 +1154,7 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                     <Switch label="Hide when you click elsewhere" checked={preferences.quickTerminalHideOnBlur} disabled={administrator || !preferences.quickTerminal} onChange={(value) => patch("quickTerminalHideOnBlur", value)} />
                   </Row>
                 </Group>
+                {isWindows && <>
                 <Group title="Windows" description={administrator ? "Change these from an ordinary window." : undefined}>
                   <Row
                     label="Default terminal"

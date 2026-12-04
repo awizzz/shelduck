@@ -20,6 +20,9 @@ pub struct TerminalProfile {
     /// The program and its arguments, for display only.
     pub command_line: Option<String>,
     pub accent: String,
+    /// The icon picked for a custom profile or SSH connection.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -236,6 +239,7 @@ fn profile(
             }
         }),
         accent: accent.into(),
+        icon: None,
     }
 }
 
@@ -314,7 +318,10 @@ fn detect_all(custom_path: Option<PathBuf>) -> Vec<TerminalProfile> {
             });
         // An SSH connection made in the editor looks like the hosts from ~/.ssh/config.
         let kind = if entry.ssh.is_some() { "ssh" } else { "custom" };
-        profiles.push(profile(entry.id, entry.name, kind, &entry.accent, resolved));
+        profiles.push(TerminalProfile {
+            icon: entry.icon,
+            ..profile(entry.id, entry.name, kind, &entry.accent, resolved)
+        });
     }
     profiles
 }

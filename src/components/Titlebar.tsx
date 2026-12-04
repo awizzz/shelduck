@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEven
 import { createPortal } from "react-dom";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ChevronDown, ChevronsUp, Eye, Hourglass, Pin, Plus, Search, Settings2, ShieldAlert, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsUp, Eye, Hourglass, Pin, Plus, Search, Settings2, ShieldAlert, X } from "lucide-react";
 import ProfileIcon from "./ProfileIcon";
 import { tabColorValue } from "../themes";
 import type { TerminalTab } from "../types";
@@ -30,6 +30,9 @@ interface TitlebarProps {
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
   onUnpinTab: (id: string) => void;
+  /** Folds a tab group away, or shows its tabs again. */
+  onToggleGroup: (groupId: string) => void;
+  onGroupContextMenu: (groupId: string, x: number, y: number) => void;
   onMoveTab: (fromId: string, toId: string) => void;
   /** A tab dropped outside the window: to another window, or a new one. */
   onTearOff?: (tabId: string) => void;
@@ -136,6 +139,8 @@ export default function Titlebar({
   onSelectTab,
   onCloseTab,
   onUnpinTab,
+  onToggleGroup,
+  onGroupContextMenu,
   onMoveTab,
   onTearOff,
   onDockOver,
@@ -227,6 +232,29 @@ export default function Titlebar({
   const strip = (
       <div ref={stripRef} className="tab-strip" role="tablist" aria-label="Terminal tabs" aria-orientation={sidebar ? "vertical" : "horizontal"} data-tauri-drag-region={sidebar ? undefined : true}>
         {tabs.map((tab, index) => {
+          const group = tab.group;
+          const startsGroup = group && tabs[index - 1]?.group?.id !== group.id;
+          const header = startsGroup && (
+            <div key={`group-${group.id}`} className={`tab-group ${group.folded ? "is-folded" : ""}`} style={{ "--tab-color": tabColorValue(group.color) } as CSSProperties}>
+              <button
+                className="tab-group__button"
+                type="button"
+                aria-expanded={!group.folded}
+                title={group.folded ? `Show the tabs of ${group.name}` : `Fold ${group.name} away`}
+                onClick={() => onToggleGroup(group.id)}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  onGroupContextMenu(group.id, event.clientX, event.clientY);
+                }}
+              >
+                <ChevronRight className="tab-group__chevron" size={12} strokeWidth={2} aria-hidden="true" />
+                <span className="tab-group__name">{group.name}</span>
+                <span className="tab-group__count">{tabs.filter((member) => member.group?.id === group.id).length}</span>
+              </button>
+            </div>
+          );
+          // A folded group shows the tab in front, and only that one.
+          if (group?.folded && tab.id !== activeTabId) return header || null;
           const pane = tab.panes.find((candidate) => candidate.id === tab.activePaneId) ?? tab.panes[0];
           const active = tab.id === activeTabId;
           const nextActive = tabs[index + 1]?.id === activeTabId;
@@ -235,7 +263,7 @@ export default function Titlebar({
           const renaming = tab.id === renamingId && !closing.has(tab.id);
           const details = (
             <>
-              {pane && <ProfileIcon kind={pane.profile.kind} accent={pane.profile.accent} size={15} />}
+              {pane && <ProfileIcon kind={pane.profile.kind} accent={pane.profile.accent} icon={pane.profile.icon} size={15} />}
               {renaming
                 ? <TabRename tab={tab} onCommit={(name) => { onRename(tab.id, name); onRenameEnd(); }} onCancel={onRenameEnd} />
                 : <span className="tab__title">{title}</span>}
@@ -254,7 +282,7 @@ export default function Titlebar({
                 : activity.has(tab.id) && !active && <span className="tab__activity" aria-label="New output" />}
             </>
           );
-          return (
+          return [header, (
             <div
               key={tab.id}
               data-tab-id={closing.has(tab.id) ? undefined : tab.id}
@@ -267,8 +295,9 @@ export default function Titlebar({
                 tearingId === tab.id && "is-tearing",
                 color && "has-color",
                 tab.pinned && "is-pinned",
+                group && "in-group",
               ].filter(Boolean).join(" ")}
-              style={color ? { "--tab-color": color } as CSSProperties : undefined}
+              style={{ ...(color ? { "--tab-color": color } : {}), ...(group ? { "--group-color": tabColorValue(group.color) } : {}) } as CSSProperties}
               onPointerDown={(event) => startDrag(event, tab.id)}
               onAuxClick={(event) => {
                 if (event.button === 1) {
@@ -308,7 +337,7 @@ export default function Titlebar({
                 </button>
               )}
             </div>
-          );
+          )];
         })}
 
         <div className="new-tab">

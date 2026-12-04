@@ -46,6 +46,29 @@ pub struct CustomProfile {
     /// Environment variables for its shells, on top of the app's own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub env: Vec<Variable>,
+    /// One of [`ICONS`], drawn on its tabs and menus; the default glyph without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+}
+
+/// The icons a profile can wear. The webview draws them; anything else is dropped.
+pub const ICONS: [&str; 12] = [
+    "server",
+    "database",
+    "container",
+    "cloud",
+    "code",
+    "flask",
+    "git",
+    "globe",
+    "lock",
+    "home",
+    "bolt",
+    "bug",
+];
+
+fn icon_of(icon: Option<&str>) -> Option<String> {
+    icon.filter(|icon| ICONS.contains(icon)).map(str::to_owned)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -253,6 +276,8 @@ pub struct CustomProfileInput {
     /// `NAME=value`, one per line.
     #[serde(default)]
     pub environment: String,
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 /// The SSH fields of the editor, as typed: forwards one per line.
@@ -380,6 +405,10 @@ fn is_well_formed(profile: &CustomProfile) -> bool {
             .is_none_or(|ssh| profile.executable == "ssh" && ssh.is_well_formed())
         && profile.env.len() <= MAX_VARIABLES
         && profile.env.iter().all(is_variable)
+        && profile
+            .icon
+            .as_deref()
+            .is_none_or(|icon| ICONS.contains(&icon))
 }
 
 fn forwards(field: &'static str, text: &str) -> Result<Vec<String>, FieldError> {
@@ -519,6 +548,7 @@ pub fn validate(
             accent,
             ssh: Some(connection),
             env,
+            icon: icon_of(input.icon.as_deref()),
         });
     }
 
@@ -577,6 +607,7 @@ pub fn validate(
         accent,
         ssh: None,
         env,
+        icon: icon_of(input.icon.as_deref()),
     })
 }
 
@@ -784,6 +815,7 @@ mod tests {
             accent: "#5B8DEF".into(),
             ssh: None,
             environment: String::new(),
+            icon: None,
         }
     }
 
@@ -995,6 +1027,18 @@ mod tests {
     }
 
     #[test]
+    fn keeps_known_icons_only() {
+        let mut value = input("Tool", "tool");
+        value.icon = Some("database".into());
+        assert_eq!(
+            validate(&value, id(), found).unwrap().icon.as_deref(),
+            Some("database")
+        );
+        value.icon = Some("<svg onload=alert(1)>".into());
+        assert_eq!(validate(&value, id(), found).unwrap().icon, None);
+    }
+
+    #[test]
     fn editor_view_round_trips_arguments() {
         let profile = CustomProfile {
             id: id(),
@@ -1008,6 +1052,7 @@ mod tests {
                 name: "NODE_ENV".into(),
                 value: "development".into(),
             }],
+            icon: Some("database".into()),
         };
         let view = CustomProfileView::from(profile.clone());
         assert_eq!(split_arguments_line(&view.arguments).unwrap(), profile.args);

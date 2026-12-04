@@ -1,7 +1,24 @@
+import { Bug, Cloud, Code, Container, Database, FlaskConical, GitBranch, Globe, House, Lock, Server, Zap, type LucideIcon } from "lucide-react";
 import { readableOn } from "../color";
 import type { ProfileKind } from "../types";
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/** The icons a custom profile or SSH connection can wear; custom.rs keeps the same names. */
+export const profileIcons: ReadonlyArray<{ id: string; label: string; glyph: LucideIcon }> = [
+  { id: "server", label: "Server", glyph: Server },
+  { id: "database", label: "Database", glyph: Database },
+  { id: "container", label: "Container", glyph: Container },
+  { id: "cloud", label: "Cloud", glyph: Cloud },
+  { id: "code", label: "Code", glyph: Code },
+  { id: "flask", label: "Lab", glyph: FlaskConical },
+  { id: "git", label: "Git", glyph: GitBranch },
+  { id: "globe", label: "Web", glyph: Globe },
+  { id: "lock", label: "Locked down", glyph: Lock },
+  { id: "home", label: "Home", glyph: House },
+  { id: "bolt", label: "Fast", glyph: Zap },
+  { id: "bug", label: "Debugging", glyph: Bug },
+];
 
 // The app icon's bird as drawn for 16 pixels (assets/icon-small.svg).
 const SHELDUCK_BAND = "M 3.63 14.38 C 3.41 14.41 3.28 14.44 3.13 14.59 C 3.03 14.66 2.81 14.81 2.66 14.91 C 2.41 15.09 1.5 15.94 1.53 16 C 1.53 16 2.81 16 4.34 16 L 7.13 16 6.94 15.81 C 6.72 15.59 6.41 15.38 6.09 15.25 C 5.94 15.19 5.66 15.03 5.47 14.91 C 5.19 14.75 5.06 14.69 4.84 14.63 C 4.69 14.56 4.44 14.5 4.31 14.44 C 4.06 14.34 3.91 14.31 3.63 14.38";
@@ -12,8 +29,20 @@ const SHELDUCK_HEAD = "M 5.94 2.06 C 5.5 2.13 4.38 2.53 4 2.78 C 3.72 2.97 2.78 
  * Small monochrome-friendly glyphs that identify a shell in tabs and menus. Custom
  * profiles are drawn in their own accent color.
  */
-export default function ProfileIcon({ kind, accent, size = 16 }: { kind: ProfileKind; accent?: string; size?: number }) {
+export default function ProfileIcon({ kind, accent, icon, size = 16 }: { kind: ProfileKind; accent?: string; icon?: string | null; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 16 16", "aria-hidden": true, className: "profile-icon" } as const;
+
+  const picked = (kind === "custom" || kind === "ssh") && icon ? profileIcons.find((candidate) => candidate.id === icon) : undefined;
+  if (picked) {
+    const fill = accent && HEX_COLOR.test(accent) ? accent : kind === "ssh" ? "#2b6b62" : "#9aa3ab";
+    const Glyph = picked.glyph;
+    return (
+      <svg {...common}>
+        <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill={fill} />
+        <Glyph x={3} y={3} width={10} height={10} color={readableOn(fill)} strokeWidth={2.4} absoluteStrokeWidth={false} />
+      </svg>
+    );
+  }
 
   if (kind === "custom") {
     const fill = accent && HEX_COLOR.test(accent) ? accent : "#9aa3ab";

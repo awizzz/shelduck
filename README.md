@@ -31,7 +31,7 @@ Download the latest installer from [Releases](https://github.com/awizzz/shelduck
 Releases are not code-signed yet, so Windows SmartScreen may warn you the first time. Check the file against `SHA256SUMS.txt` from the same release before you continue:
 
 ```powershell
-Get-FileHash '.\Shelduck_3.2.0_x64-setup.exe' -Algorithm SHA256
+Get-FileHash '.\Shelduck_3.3.0_x64-setup.exe' -Algorithm SHA256
 ```
 
 With winget, which comes with Windows 11 and current Windows 10. `--scope user` picks the per-user setup and `--scope machine` the MSI, and `winget upgrade Awizz.Shelduck` follows new releases:
@@ -58,14 +58,29 @@ From the same [Releases](https://github.com/awizzz/shelduck/releases/latest) pag
 - `arm64` and `aarch64` versions of the three for 64-bit Arm machines
 
 ```sh
-sudo apt install ./Shelduck_3.2.0_amd64.deb
-sudo dnf install ./Shelduck-3.2.0-1.x86_64.rpm
-chmod +x Shelduck_3.2.0_amd64.AppImage && ./Shelduck_3.2.0_amd64.AppImage
+sudo apt install ./Shelduck_3.3.0_amd64.deb
+sudo dnf install ./Shelduck-3.3.0-1.x86_64.rpm
+chmod +x Shelduck_3.3.0_amd64.AppImage && ./Shelduck_3.3.0_amd64.AppImage
+```
+
+To get updates with the rest of the system, add Shelduck's repository instead. On Debian, Ubuntu and their relatives:
+
+```sh
+curl -fsSL https://shelduck.awizz.space/apt/shelduck.gpg | sudo tee /usr/share/keyrings/shelduck.gpg > /dev/null
+echo "deb [signed-by=/usr/share/keyrings/shelduck.gpg] https://shelduck.awizz.space/apt stable main" | sudo tee /etc/apt/sources.list.d/shelduck.list
+sudo apt update && sudo apt install shelduck
+```
+
+On Fedora, RHEL and openSUSE (with `zypper addrepo` for the last):
+
+```sh
+sudo curl -fsSL -o /etc/yum.repos.d/shelduck.repo https://shelduck.awizz.space/rpm/shelduck.repo
+sudo dnf install shelduck
 ```
 
 `sha256sum -c SHA256SUMS.txt --ignore-missing` checks what you downloaded. You need a distribution from 2022 or later (glibc 2.35 and WebKitGTK 4.1): Ubuntu 22.04, Debian 12, Fedora 36 or newer. AppImages need FUSE 2, which Ubuntu 24.04 leaves out: `sudo apt install libfuse2t64`.
 
-Your login shell opens by default. Bash and zsh get shell integration (command blocks, notifications, new tabs in the same folder), `Ctrl+Z` suspends a program in the Shelduck shell as in bash, and the deb and rpm packages add the `shelduck` command. What Linux doesn't have yet: the quick terminal, and what belongs to Windows (default terminal, Explorer menu, administrator windows, Mica).
+Your login shell opens by default. Bash and zsh get shell integration (command blocks, notifications, new tabs in the same folder), `Ctrl+Z` suspends a program in the Shelduck shell as in bash, and the deb and rpm packages add the `shelduck` command. What stays on Windows: the default terminal, the Explorer menu, administrator windows and Mica.
 
 ## The Shelduck shell
 
@@ -129,18 +144,18 @@ deploy production eu
 ## What you get
 
 - **Your shells, detected automatically.** The Shelduck shell, PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL, plus one entry for each WSL distribution and for each host in your `~/.ssh/config`. The Shelduck shell is the default, and you can pick another in Settings.
-- **Your own profiles and SSH connections.** Settings → Profiles runs any program in a tab, with its own arguments, starting folder and color, and you see how the arguments will be split before you save. Add SSH connection does the same for a server: user, port, key file and port forwards, with the ssh command shown as you type. A connection that drops reconnects on its own, and any profile can set its own environment variables. For a server you reach once, type `user@server` in the palette.
+- **Your own profiles and SSH connections.** Settings → Profiles runs any program in a tab, with its own arguments, starting folder, color and icon, and you see how the arguments will be split before you save. Add SSH connection does the same for a server: user, port, key file and port forwards, with the ssh command shown as you type. A connection that drops reconnects on its own, and any profile can set its own environment variables. For a server you reach once, type `user@server` in the palette.
 - **A look per profile.** Give any profile its own theme, font and size. Its tabs wear them, and the whole window takes its colors while one is in front. Admin windows are red, so an elevated shell never passes for an ordinary one.
 - **Any shell as administrator.** The shield next to a shell in the new-tab menu opens it in an admin window, after the usual Windows confirmation. Every tab there is elevated and the title bar says so, while your other tabs stay as they are. Open as administrator on a tab does the same in its folder, File Explorer has an entry for it too, and Settings → Keyboard can give it a shortcut.
 - **Workspaces.** Save the open tabs under a name, with their splits and folders, and open them again in one click from the new-tab menu or the palette, or every time the app starts. Each pane can start a command too, like `npm run dev`.
-- **Tabs, split panes and windows.** Drag tabs to reorder them, middle-click to close, and right-click for more. They can sit across the top or in a list down the side. Double-click a tab to rename it, give it a color, or pin it so it stays on the left and can't be closed by accident. Split any pane right or down, up to eight panes per tab, and drag the dividers or press `Alt+Shift+Arrow` to resize them; the palette swaps panes and evens them out. Panes can show their title and folder, and a pane that shows a log can be made read-only. A pane can move to a tab of its own, a tab dragged onto a pane splits it, and a tab dragged out of the window gets its own, or joins another window: the shells keep running.
+- **Tabs, split panes and windows.** Drag tabs to reorder them, middle-click to close, and right-click for more. They can sit across the top or in a list down the side, and gather in groups with a name and a color that fold away with a click. Double-click a tab to rename it, give it a color, or pin it so it stays on the left and can't be closed by accident. Split any pane right or down, up to eight panes per tab, and drag the dividers or press `Alt+Shift+Arrow` to resize them; the palette swaps panes and evens them out. Panes can show their title and folder, and a pane that shows a log can be made read-only. A pane can move to a tab of its own, a tab dragged onto a pane splits it, and a tab dragged out of the window gets its own, or joins another window: the shells keep running.
 - **Images and progress.** Sixel and iTerm2 images show in the terminal (`imgcat photo.png` in the Shelduck shell), programs that report progress (winget, for one) fill a bar on their tab and on the taskbar button, and vim or tmux over SSH can copy to your clipboard, never read it.
 - **Command palette** (`Ctrl+Shift+P`). Every action, shell and theme in one searchable list, and `Ctrl+Shift+Space` jumps to any tab by a few letters of its name or folder. The commands you save in Settings run from there too, or from a shortcut of their own, with blanks like `{{host}}` filled in as they start.
-- **A quick terminal on a shortcut.** `` Win+` `` drops a terminal down from the top of the screen over any app, and puts it away again. It keeps its own tabs, and its height and shortcut are yours to pick.
+- **A quick terminal on a shortcut.** `` Win+` `` drops a terminal down from the top of the screen over any app, and puts it away again. It keeps its own tabs, and its height and shortcut are yours to pick. On Linux it works on X11, and on Wayland with desktops that offer global shortcuts to apps (KDE Plasma 6, GNOME 48 and later), which ask you to confirm the shortcut once.
 - **Eleven themes, and 850 more in a gallery**: Nord, Rosé Pine, Catppuccin, Solarized, Kanagawa, GitHub and the rest, searchable and sorted into dark and light. Click one and the terminal wears it at once. You can also import schemes from Windows Terminal or iTerm2, and **edit any theme**: change its 16 colors, background, text and accent with a live preview, get warned when a color is hard to read, and export the result for Windows Terminal. The window chrome follows the terminal colors, so a light theme gives you a light app, and Follow Windows switches between a dark and a light theme with Windows' app mode. You can also pick an accent color, adjust transparency, and choose a Mica, solid or image background. The image can be a photo or an animated GIF, dimmed, blurred and fitted to the window as you like.
 - **Settings without a config file, and on every PC.** Fonts, cursor, padding, scrollback, profiles, starting folder and shortcuts, all found from one search box, and every change applies immediately. Point Sync settings at a file in OneDrive, Dropbox or a Git repository, and your other PCs get the same themes, shortcuts and saved commands, with no account, or save a backup file and restore it when you need it.
-- **For everyone.** Screen reader support for Narrator, NVDA and JAWS, two high contrast themes that keep every color at 7:1, and terminals that follow Windows' contrast themes on their own.
-- **Safe paste.** Pasting several lines shows exactly what will run before it reaches the shell, and a single pasted line never runs on its own.
+- **For everyone.** Screen reader support for Narrator, NVDA and JAWS, which also hear when a long command ends or one fails, two high contrast themes that keep every color at 7:1, and terminals that follow Windows' contrast themes on their own.
+- **Safe paste.** Pasting several lines shows exactly what will run before it reaches the shell, lets you change it, or joins a command a web page broke over several lines back into one. A single pasted line never runs on its own.
 - **Shell integration, built in.** PowerShell, Git Bash and WSL (bash) mark their commands and report their folder without any setup, so notifications, command jumps and new tabs in the current folder work there as they do in the Shelduck shell. Your own profile and startup files still run.
 - **Knows when you're done.** When a long command finishes in a tab you're not looking at, you get a Windows notification and a green or red dot on the tab.
 - **Updates itself.** When a new version is out, the app offers to install it and restarts. You can also check from Settings → About.
@@ -194,7 +209,7 @@ All of these except going to a tab by number, moving between panes and opening l
 
 ## What's next
 
-Next up: tab groups in the side list, icons for profiles, editing a paste before it runs, and hearing finished commands with a screen reader. After that, more of Linux and a French interface. See the [roadmap](docs/roadmap.md), and open an issue for anything you'd like to see.
+Next up: a French interface, then more languages. After that, the ideas the roadmap is still exploring: a macOS build, the kitty image protocol, dropping files on SSH panes. See the [roadmap](docs/roadmap.md), and open an issue for anything you'd like to see.
 
 ## Build from source
 

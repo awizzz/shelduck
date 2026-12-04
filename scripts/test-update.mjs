@@ -196,10 +196,14 @@ async function test() {
   step("Settings changed in Nebula Terminal");
   start(formerApp);
   const formerKey = "nebula-terminal.preferences.v4";
+  // Told the way another window would tell it: a reload let the page save the settings it
+  // still had in memory over these (WebView2 157 on the runners, 2026-12).
   await evaluate(`(() => {
-    const preferences = JSON.parse(localStorage.getItem(${JSON.stringify(formerKey)}) || "{}");
-    localStorage.setItem(${JSON.stringify(formerKey)}, JSON.stringify({ ...preferences, fontSize: ${FONT_SIZE}, windowsTerminalProfile: true }));
-    location.reload();
+    const key = ${JSON.stringify(formerKey)};
+    const preferences = JSON.parse(localStorage.getItem(key) || "{}");
+    const changed = JSON.stringify({ ...preferences, fontSize: ${FONT_SIZE}, windowsTerminalProfile: true });
+    localStorage.setItem(key, changed);
+    window.dispatchEvent(new StorageEvent("storage", { key, newValue: changed }));
     return true;
   })()`);
   await sleep(3000);
