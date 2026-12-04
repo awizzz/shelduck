@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 /**
  * One history of the commands run in every pane, whatever the shell: newest first, each
  * command once. It lives in local storage, so every window adds to the same list.
@@ -83,12 +85,12 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /** The heading a command is listed under. */
 export function historyGroup(entry: HistoryEntry, now = Date.now()): string {
-  if (entry.at === undefined) return entry.shell ? `From ${entry.shell}'s history` : "From your shells' history";
+  if (entry.at === undefined) return entry.shell ? t("From {shell}'s history", { shell: entry.shell }) : t("From your shells' history");
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
   const start = today.getTime();
-  if (entry.at >= start) return "Today";
-  if (entry.at >= start - DAY) return "Yesterday";
-  if (entry.at >= start - 6 * DAY) return "This week";
-  return "Earlier";
+  if (entry.at >= start) return t("Today");
+  if (entry.at >= start - DAY) return t("Yesterday");
+  if (entry.at >= start - 6 * DAY) return t("This week");
+  return t("Earlier");
 }

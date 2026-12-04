@@ -1,3 +1,4 @@
+import { plural, t } from "./i18n";
 import { currentProfileId } from "./profiles";
 import { restoreSnapshot, snapshotOf } from "./session";
 import type { PersistedLayout, SessionSnapshot, TerminalProfile, TerminalTab } from "./types";
@@ -50,7 +51,7 @@ export function suggestName(tabs: TerminalTab[], existing: readonly Workspace[])
   const taken = new Set(existing.map((workspace) => workspace.name.toLowerCase()));
   if (folder && !/^[a-z]:$/i.test(folder) && !taken.has(folder.toLowerCase())) return folder.slice(0, MAX_NAME);
   for (let index = existing.length + 1; ; index++) {
-    const name = `Workspace ${index}`;
+    const name = t("Workspace {index}", { index });
     if (!taken.has(name.toLowerCase())) return name;
   }
 }
@@ -82,8 +83,8 @@ export function openWorkspace(workspace: Workspace, profiles: TerminalProfile[])
 export function describe(workspace: Workspace): string {
   const tabs = workspace.snapshot.tabs.length;
   const panes = workspace.snapshot.tabs.reduce((sum, tab) => sum + countPanes(tab.layout), 0);
-  const tabsText = `${tabs} tab${tabs === 1 ? "" : "s"}`;
-  return panes > tabs ? `${tabsText}, ${panes} panes` : tabsText;
+  const tabsText = plural(tabs, "{count} tab", "{count} tabs");
+  return panes > tabs ? `${tabsText}, ${plural(panes, "{count} pane", "{count} panes")}` : tabsText;
 }
 
 function countPanes(layout: unknown): number {

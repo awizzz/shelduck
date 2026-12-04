@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { isWindows } from "./platform";
 import type { TerminalProfile, TerminalTab } from "./types";
 
@@ -69,7 +70,7 @@ export interface ProfileMenuSection {
 export function profileMenuSections(profiles: TerminalProfile[]): ProfileMenuSection[] {
   if (profiles.length <= MENU_GROUPING_THRESHOLD) return profiles.length ? [{ profiles: groupProfiles(profiles).flatMap((section) => section.profiles) }] : [];
   return groupProfiles(profiles).map(({ group, profiles: members }) => ({
-    heading: group === "shell" ? undefined : profileGroupLabels[group],
+    heading: group === "shell" ? undefined : t(profileGroupLabels[group]),
     profiles: members,
   }));
 }
@@ -84,7 +85,7 @@ export function profileTag(profile: TerminalProfile): string | undefined {
 
 /** Label of the command palette entry that opens a profile. */
 export function profileCommandLabel(profile: TerminalProfile): string {
-  return profileGroup(profile) === "ssh" ? `Connect to ${profile.name}` : `New ${profile.name} tab`;
+  return profileGroup(profile) === "ssh" ? t("Connect to {name}", { name: profile.name }) : t("New {name} tab", { name: profile.name });
 }
 
 /** The built-in shell was `nebula` before 3.0, and saved settings, sessions and shortcuts may still say so. */

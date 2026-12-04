@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { isTabColor } from "./themes";
 import type { TabGroup, TerminalTab } from "./types";
 
@@ -49,7 +50,7 @@ export function nextGroupColor(tabs: readonly TerminalTab[]): TabGroup["color"] 
 const GROUP_COLORS = ["blue", "green", "purple", "orange", "teal", "pink", "yellow", "red"] as const satisfies ReadonlyArray<TabGroup["color"]>;
 
 export function newGroup(name: string, tabs: readonly TerminalTab[]): TabGroup {
-  return { id: crypto.randomUUID(), name: name.trim().slice(0, MAX_NAME) || "Group", color: nextGroupColor(tabs) };
+  return { id: crypto.randomUUID(), name: name.trim().slice(0, MAX_NAME) || t("Group"), color: nextGroupColor(tabs) };
 }
 
 /** `tabs` with tab `id` moved into `group`, after the tabs already in it. */
@@ -101,5 +102,5 @@ export function readGroup(value: unknown): TabGroup | undefined {
   const group = value as Record<string, unknown>;
   if (typeof group.id !== "string" || !/^[\w-]{1,64}$/.test(group.id)) return undefined;
   if (typeof group.name !== "string" || !isTabColor(group.color)) return undefined;
-  return { id: group.id, name: group.name.slice(0, MAX_NAME) || "Group", color: group.color, ...(group.folded === true ? { folded: true } : {}) };
+  return { id: group.id, name: group.name.slice(0, MAX_NAME) || t("Group"), color: group.color, ...(group.folded === true ? { folded: true } : {}) };
 }

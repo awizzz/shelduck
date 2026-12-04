@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { Pause, Play, RotateCcw } from "lucide-react";
+import { t } from "../i18n";
 import { play, type Cast, type Player, type PlayerState } from "../recording";
 import { resolveTheme, xtermTheme } from "../themes";
 import type { AppearancePreferences } from "../types";
@@ -109,7 +110,7 @@ export default function RecordingPlayer({ cast, name, preferences, focused, onFo
       ref={hostRef}
       className="player"
       tabIndex={0}
-      aria-label={`Recording ${name}`}
+      aria-label={t("Recording {name}", { name })}
       onMouseDown={onFocus}
       onKeyDown={(event) => {
         if (event.key !== " ") return;
@@ -121,15 +122,15 @@ export default function RecordingPlayer({ cast, name, preferences, focused, onFo
         <div ref={stageRef} className="player__stage" style={{ transform: `scale(${scale})` }} />
       </div>
       <div className="player__bar">
-        <button className="icon-button" type="button" title={state.playing ? "Pause (Space)" : "Play (Space)"} aria-label={state.playing ? "Pause" : "Play"} onClick={toggle}>
+        <button className="icon-button" type="button" title={`${state.playing ? t("Pause") : t("Play")} (Space)`} aria-label={state.playing ? t("Pause") : t("Play")} onClick={toggle}>
           {state.playing ? <Pause size={15} /> : <Play size={15} />}
         </button>
-        <button className="icon-button" type="button" title="From the start" aria-label="Play from the start" onClick={() => playerRef.current?.restart()}>
+        <button className="icon-button" type="button" title={t("From the start")} aria-label={t("Play from the start")} onClick={() => playerRef.current?.restart()}>
           <RotateCcw size={14} />
         </button>
         <span className="player__time">{clock(state.time)} / {clock(state.duration)}</span>
         <div className="player__track" aria-hidden="true"><div style={{ width: `${played}%` }} /></div>
-        <button className="player__speed" type="button" title="Playback speed" aria-label={`Speed ${state.speed}×, change to ${nextSpeed}×`} onClick={() => playerRef.current?.setSpeed(nextSpeed)}>
+        <button className="player__speed" type="button" title={t("Playback speed")} aria-label={t("Speed {speed}×, change to {next}×", { speed: state.speed, next: nextSpeed })} onClick={() => playerRef.current?.setSpeed(nextSpeed)}>
           {state.speed}×
         </button>
         <span className="player__name" title={name}>{name}</span>

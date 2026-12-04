@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { version } from "../package.json";
+import { t } from "./i18n";
 
 export type InstallKind = "installer" | "msi" | "appImage" | "manual";
 
@@ -22,7 +23,7 @@ function previewUpdate(): UpdateInfo | null {
   return {
     version: "1.2.0",
     current: version,
-    notes: "A made-up release for the browser preview.",
+    notes: t("A made-up release for the browser preview."),
     url: "https://github.com/awizzz/shelduck/releases/latest",
     install: "installer",
   };
@@ -37,7 +38,7 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
 export async function installUpdate(): Promise<void> {
   if (!isTauri()) {
     await new Promise((resolve) => window.setTimeout(resolve, 1500));
-    throw new Error("Updates install from the desktop app.");
+    throw new Error(t("Updates install from the desktop app."));
   }
   await invoke("install_update");
 }

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CornerDownLeft, Search } from "lucide-react";
+import { plural, t } from "../i18n";
 import { getPane, type FoundLine } from "../paneRegistry";
 import { tabTitle } from "./Titlebar";
 import type { TerminalTab } from "../types";
@@ -51,7 +52,7 @@ export default function FindEverywhere({ open, tabs, onClose, onReveal }: { open
       tab.panes.forEach((pane, index) => {
         for (const found of getPane(pane.id)?.findAll(searched, caseSensitive) ?? []) {
           if (list.length >= MAX_RESULTS) return;
-          list.push({ key: `${pane.id}:${found.line}`, tab, paneId: pane.id, paneLabel: tab.panes.length > 1 ? `pane ${index + 1}` : undefined, found });
+          list.push({ key: `${pane.id}:${found.line}`, tab, paneId: pane.id, paneLabel: tab.panes.length > 1 ? t("pane {number}", { number: index + 1 }) : undefined, found });
         }
       });
     }
@@ -72,16 +73,17 @@ export default function FindEverywhere({ open, tabs, onClose, onReveal }: { open
     onReveal(result.tab.id, result.paneId, result.found);
   };
   const tabCount = new Set(results.map((result) => result.tab.id)).size;
+  const lines = results.length >= MAX_RESULTS ? t("First {count} lines", { count: MAX_RESULTS }) : plural(results.length, "{count} line", "{count} lines");
 
   return (
     <div className="overlay overlay--palette" role="presentation" onMouseDown={onClose}>
-      <section className="palette find-everywhere" role="dialog" aria-modal="true" aria-label="Find in every tab" onMouseDown={(event) => event.stopPropagation()}>
+      <section className="palette find-everywhere" role="dialog" aria-modal="true" aria-label={t("Find in every tab")} onMouseDown={(event) => event.stopPropagation()}>
         <div className="palette__search">
           <Search size={16} strokeWidth={1.8} aria-hidden="true" />
           <input
             ref={inputRef}
             value={query}
-            placeholder="Find in every tab"
+            placeholder={t("Find in every tab")}
             spellCheck={false}
             role="combobox"
             aria-expanded="true"
@@ -95,7 +97,7 @@ export default function FindEverywhere({ open, tabs, onClose, onReveal }: { open
               else if (event.altKey && event.key.toLowerCase() === "c") { event.preventDefault(); setCaseSensitive((value) => !value); }
             }}
           />
-          <button type="button" className={`find__toggle ${caseSensitive ? "is-on" : ""}`} aria-pressed={caseSensitive} title="Match case (Alt+C)" onClick={() => setCaseSensitive((value) => !value)}>Aa</button>
+          <button type="button" className={`find__toggle ${caseSensitive ? "is-on" : ""}`} aria-pressed={caseSensitive} title={`${t("Match case")} (Alt+C)`} onClick={() => setCaseSensitive((value) => !value)}>Aa</button>
         </div>
         <div className="palette__results" id="find-everywhere-results" role="listbox" ref={listRef}>
           {results.map((result, index) => {
@@ -118,13 +120,13 @@ export default function FindEverywhere({ open, tabs, onClose, onReveal }: { open
               </Fragment>
             );
           })}
-          {searched.length >= 2 && results.length === 0 && <div className="palette__empty">Nothing found in any tab</div>}
-          {searched.length < 2 && <div className="palette__empty">Type at least two characters</div>}
+          {searched.length >= 2 && results.length === 0 && <div className="palette__empty">{t("Nothing found in any tab")}</div>}
+          {searched.length < 2 && <div className="palette__empty">{t("Type at least two characters")}</div>}
         </div>
         <footer className="palette__footer">
-          <span>{results.length >= MAX_RESULTS ? `First ${MAX_RESULTS} lines` : `${results.length} line${results.length === 1 ? "" : "s"}`}{results.length ? ` in ${tabCount} tab${tabCount === 1 ? "" : "s"}` : ""}</span>
-          <span><kbd><CornerDownLeft size={10} /></kbd> to show</span>
-          <span><kbd>Esc</kbd> to close</span>
+          <span>{results.length ? t("{lines} in {tabs}", { lines, tabs: plural(tabCount, "{count} tab", "{count} tabs") }) : lines}</span>
+          <span><kbd><CornerDownLeft size={10} /></kbd> {t("to show")}</span>
+          <span><kbd>Esc</kbd> {t("to close")}</span>
         </footer>
       </section>
     </div>
