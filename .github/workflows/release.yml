@@ -220,9 +220,50 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  macos:
+    name: Release / macos
+    needs: version
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
+        with:
+          toolchain: 1.98.1
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the disk image
+        run: npm run tauri build -- --bundles dmg
+
+      - name: Prepare release files
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp target/release/bundle/dmg/*.dmg release/
+          ls -l release
+
+      - name: Upload the macOS file
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-macos
+          path: release/*
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
     name: Release / publish
-    needs: [version, windows, linux]
+    needs: [version, windows, linux, macos]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -260,6 +301,7 @@ jobs:
             release/*.deb
             release/*.rpm
             release/*.AppImage
+            release/*.dmg
 
       - name: Publish GitHub Release
         env:

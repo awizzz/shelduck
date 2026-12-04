@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Shelduck speaks French. It follows the language of Windows or of your desktop, and Settings > Appearance > Language picks one. The terminal's own output stays as your programs write it
+- kitty images: yazi, `kitten icat`, timg and chafa show pictures the way they do in kitty. Images sent in the output work, in PNG or raw pixels, compressed or not; images read from files, animation and deleting images don't yet
+- drop files on an SSH pane and Shelduck offers to copy them to the server with scp, into the folder the remote shell is in when it says so, or your home folder there. It uses the connection's host, user, port and key, and needs a key or an ssh agent: it never asks for a password
+- the settings as a text file: `settings.json` is written when a setting changes, and what you save in it applies within two seconds. Open it from the palette or Settings > Behavior > Edit as text. While it has a mistake, Shelduck says where and leaves it alone
+- workspaces that find you: going into the folder a workspace was saved in offers to open its tabs, once a run
+- a macOS build for Macs with Apple silicon, as a disk image. It isn't signed by Apple yet: the README says how to open it the first time
+
 ## 3.3.0
 
 Tab groups, an icon for each profile, pastes you can edit, the quick terminal on Linux, and Linux repositories that keep Shelduck up to date.
