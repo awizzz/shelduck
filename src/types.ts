@@ -19,6 +19,8 @@ export interface TerminalProfile {
   /** Program and arguments, for display only. */
   commandLine?: string | null;
   accent: string;
+  /** The icon picked for a custom profile or SSH connection (see ProfileIcon). */
+  icon?: string;
 }
 
 /** A profile added in Settings, as stored by the desktop host. */
@@ -35,6 +37,7 @@ export interface CustomProfile {
   ssh?: SshConnection | null;
   /** Its environment variables as `NAME=value` lines, for editing. */
   environment?: string;
+  icon?: string | null;
 }
 
 export interface SshConnection {
@@ -69,6 +72,7 @@ export interface CustomProfileDraft {
   ssh: SshDraft;
   /** `NAME=value` lines, for programs and SSH connections alike. */
   environment: string;
+  icon: string | null;
 }
 
 export type CustomProfileField = "name" | "executable" | "arguments" | "cwd" | "accent" | "environment" | keyof SshDraft;

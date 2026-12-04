@@ -235,7 +235,7 @@ export default function Titlebar({
           const renaming = tab.id === renamingId && !closing.has(tab.id);
           const details = (
             <>
-              {pane && <ProfileIcon kind={pane.profile.kind} accent={pane.profile.accent} size={15} />}
+              {pane && <ProfileIcon kind={pane.profile.kind} accent={pane.profile.accent} icon={pane.profile.icon} size={15} />}
               {renaming
                 ? <TabRename tab={tab} onCommit={(name) => { onRename(tab.id, name); onRenameEnd(); }} onCancel={onRenameEnd} />
                 : <span className="tab__title">{title}</span>}

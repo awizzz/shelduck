@@ -1033,6 +1033,11 @@ kbd { font: inherit; }
 .swatch:hover { transform: scale(1.12); }
 .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text); }
 .swatch--custom { overflow: hidden; background: conic-gradient(#e05d6f, #e8a33d, #3fb27f, #2fa8c9, #8b8cf0, #c879d8, #e05d6f); }
+.icon-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.icon-choice { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-m); background: none; cursor: pointer; }
+.icon-choice:hover { background: var(--hover); }
+.icon-choice[aria-checked="true"] { border-color: var(--text); background: var(--hover); }
+.icon-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .swatch--custom input { position: absolute; inset: -8px; width: 40px; height: 40px; opacity: 0; cursor: default; }
 
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); font-size: 11px; font-weight: 600; }

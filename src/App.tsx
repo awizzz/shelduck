@@ -1585,7 +1585,7 @@ export default function App() {
       group: "Tabs",
       label: tabTitle(tab),
       detail: pane?.cwd ? folderParts(pane.cwd).name : pane?.profile.name,
-      icon: pane ? <ProfileIcon kind={pane.profile.kind} accent={pane.profile.accent} size={15} /> : undefined,
+      icon: pane ? <ProfileIcon kind={pane.profile.kind} accent={pane.profile.accent} icon={pane.profile.icon} size={15} /> : undefined,
       shortcut: index < 9 ? `Ctrl+Alt+${index + 1}` : undefined,
       keywords: tab.panes.map((candidate) => `${candidate.profile.name} ${candidate.cwd ?? ""}`).join(" "),
       run: () => setActiveTabId(tab.id),
@@ -1656,7 +1656,7 @@ export default function App() {
       ...(activeTab ? [{ id: "pin-tab", group: "Tabs", label: activeTab.pinned ? "Unpin this tab" : "Pin this tab", icon: activeTab.pinned ? <PinOff size={15} /> : <Pin size={15} />, keywords: "keep lock", run: () => togglePin(activeTab.id) }] : []),
       ...profiles.filter((profile) => profile.available).map((profile): PaletteCommand => ({
         id: `new-${profile.id}`, group: "Profiles", label: profileCommandLabel(profile), detail: profileTag(profile) ?? (profileGroup(profile) === "custom" ? "Custom" : undefined),
-        icon: <ProfileIcon kind={profile.kind} accent={profile.accent} size={15} />, keywords: `${profile.kind} ${profileGroupLabels[profileGroup(profile)]} shell`, run: () => openNewTab(profile.id),
+        icon: <ProfileIcon kind={profile.kind} accent={profile.accent} icon={profile.icon} size={15} />, keywords: `${profile.kind} ${profileGroupLabels[profileGroup(profile)]} shell`, run: () => openNewTab(profile.id),
       })),
       ...(!offersAdministrator ? [] : profiles.filter((profile) => profile.available && profileGroup(profile) !== "ssh").map((profile): PaletteCommand => ({
         id: `administrator-${profile.id}`, group: "Run as administrator", label: `${profile.name} as administrator`,
@@ -1824,7 +1824,7 @@ export default function App() {
             label: profile.name,
             detail: profile.available ? (grouped ? undefined : profileTag(profile)) : profileGroup(profile) === "custom" ? "Program not found" : "Not installed",
             disabled: !profile.available,
-            icon: <ProfileIcon kind={profile.kind} accent={profile.accent} />,
+            icon: <ProfileIcon kind={profile.kind} accent={profile.accent} icon={profile.icon} />,
             shortcut: profile.id === defaultId ? keys.newTab : undefined,
             run: () => openNewTab(profile.id),
             alternate: !offersAdministrator || profileGroup(profile) === "ssh" ? undefined : { label: "Run as administrator", icon: <ShieldCheck size={14} />, run: () => openAsAdmin(profile.id) },
@@ -1979,7 +1979,7 @@ export default function App() {
                     <div key={pane.id} className={`pane ${pane.id === tab.activePaneId ? "is-active" : ""} ${titled ? "has-title" : ""}`} data-pane-id={pane.id} style={paneStyle(zoomed ? (pane.id === zoomed ? WHOLE_TAB : undefined) : rects.get(pane.id))}>
                       {titled && (
                         <div className="pane__title" onMouseDown={() => setActivePane(tab.id, pane.id)}>
-                          <ProfileIcon kind={pane.profile.kind} accent={pane.profile.accent} size={13} />
+                          <ProfileIcon kind={pane.profile.kind} accent={pane.profile.accent} icon={pane.profile.icon} size={13} />
                           <span className="pane__name">{pane.title ?? pane.profile.name}</span>
                           {pane.cwd && <span className="pane__folder">{folderParts(pane.cwd).name}</span>}
                         </div>

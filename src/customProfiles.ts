@@ -40,19 +40,21 @@ export const emptySsh: SshDraft = { host: "", user: "", port: "", identityFile: 
 
 /** A new, empty draft. */
 export function newDraft(accent: string, kind: CustomProfileDraft["kind"] = "program"): CustomProfileDraft {
-  return { name: "", executable: "", arguments: "", cwd: "", accent, kind, ssh: { ...emptySsh }, environment: "" };
+  return { name: "", executable: "", arguments: "", cwd: "", accent, kind, ssh: { ...emptySsh }, environment: "", icon: null };
 }
 
 /** The editor's draft for a saved profile. */
 export function draftOf(profile: CustomProfile): CustomProfileDraft {
   const { ssh } = profile;
   const environment = profile.environment ?? "";
-  if (!ssh) return { ...newDraft(profile.accent), id: profile.id, name: profile.name, executable: profile.executable, arguments: profile.arguments, cwd: profile.cwd ?? "", environment };
+  const icon = profile.icon ?? null;
+  if (!ssh) return { ...newDraft(profile.accent), id: profile.id, name: profile.name, executable: profile.executable, arguments: profile.arguments, cwd: profile.cwd ?? "", environment, icon };
   return {
     ...newDraft(profile.accent, "ssh"),
     id: profile.id,
     name: profile.name,
     environment,
+    icon,
     ssh: {
       host: ssh.host,
       user: ssh.user ?? "",
@@ -195,6 +197,7 @@ export async function saveCustomProfile(draft: CustomProfileDraft): Promise<Cust
     accent: draft.accent.trim().toLowerCase(),
     ssh,
     environment: draft.environment,
+    icon: draft.icon,
   };
   const index = previewStore.findIndex((profile) => profile.id === saved.id);
   if (index >= 0) previewStore[index] = saved;
@@ -234,6 +237,7 @@ function previewTerminalProfile(profile: CustomProfile): TerminalProfile {
     executable: profile.executable,
     commandLine: [quotePreviewArgument(profile.executable), profile.arguments].filter(Boolean).join(" "),
     accent: profile.accent,
+    ...(profile.icon ? { icon: profile.icon } : {}),
   };
 }
 
