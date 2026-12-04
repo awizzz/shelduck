@@ -780,6 +780,8 @@ kbd { font: inherit; }
   white-space: pre-wrap;
   word-break: break-all;
 }
+.dialog__edit { display: block; width: 100%; max-height: 220px; resize: vertical; outline: none; }
+.dialog__edit:focus-visible { border-color: var(--accent); }
 .workspace-row__name { width: 220px; max-width: 100%; font-weight: 500; }
 .workspace-row__chevron { transition: transform var(--dur-1) var(--ease-out); }
 .workspace-row [aria-expanded="true"] .workspace-row__chevron { transform: rotate(90deg); }

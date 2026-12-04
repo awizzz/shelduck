@@ -85,6 +85,28 @@ export function pastePreview(data: string): string {
 }
 
 /**
+ * The paste again, from `text` as the user left it: newlines as xterm sends them (\r),
+ * inside the bracketed-paste markers when `original` had them. One line loses its
+ * trailing newline, like any single-line paste.
+ */
+export function editedPaste(original: string, text: string): string {
+  const body = text.replace(/\r?\n/g, "\r");
+  return trimSingleLinePaste(original.startsWith(PASTE_START) ? `${PASTE_START}${body}${PASTE_END}` : body);
+}
+
+/**
+ * One command from lines a web page or an editor broke: line continuations (`\` for
+ * bash, a backtick for PowerShell, `^` for cmd) go, and the lines join with a space.
+ */
+export function joinPastedLines(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim().replace(/\s*[\\`^]$/, ""))
+    .filter(Boolean)
+    .join(" ");
+}
+
+/**
  * A single line pasted with a trailing newline would run at once. Like Windows
  * Terminal, drop that newline so the user still presses Enter.
  */

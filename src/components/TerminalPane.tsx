@@ -16,7 +16,7 @@ import { folderFromReport } from "../folders";
 import { openPath, registerFileLinks } from "../fileLinks";
 import { registerPane, type FoundLine } from "../paneRegistry";
 import { windowsBuild } from "../platform";
-import { isPaste, isTerminalReport, pasteLineCount, pastePreview as previewText, quoteDroppedPath, trimSingleLinePaste } from "../terminalInput";
+import { editedPaste, isPaste, isTerminalReport, joinPastedLines, pasteLineCount, pastePreview as previewText, quoteDroppedPath, trimSingleLinePaste } from "../terminalInput";
 import { previewSession } from "../preview-session";
 import { startLog, type PaneLog } from "../paneLog";
 import { startRecorder, type Recorder } from "../recording";
@@ -244,7 +244,8 @@ export default function TerminalPane({
   const reconnectAttemptsRef = useRef(0);
   /** The pane's screen as it is, written again above the shell when it restarts. */
   const screenRef = useRef<() => string>(() => "");
-  const [pendingPaste, setPendingPaste] = useState<string | null>(null);
+  /** A paste of several lines waiting for a yes: what xterm sent, and the text as the user edits it. */
+  const [pendingPaste, setPendingPaste] = useState<{ data: string; text: string } | null>(null);
   const [restartNonce, setRestartNonce] = useState(0);
   // The command block under the pointer, in pixels from the top of the pane.
   const [block, setBlock] = useState<{ top: number; height: number; seconds?: number; code?: number | null } | null>(null);
@@ -654,7 +655,7 @@ export default function TerminalPane({
         return;
       }
       if (pasteLineCount(data) > 1) {
-        if (preferencesRef.current.confirmMultilinePaste) setPendingPaste(data);
+        if (preferencesRef.current.confirmMultilinePaste) setPendingPaste({ data, text: previewText(data).replace(/\n$/, "") });
         else typed(data);
         return;
       }
@@ -1225,9 +1226,10 @@ export default function TerminalPane({
   }, [connectionState, focused, onClose, reconnectIn, restart]);
 
   const commitPaste = () => {
-    const data = pendingPaste;
+    const pending = pendingPaste;
     setPendingPaste(null);
-    if (!data) return;
+    if (!pending?.text.trim()) return;
+    const data = editedPaste(pending.data, pending.text);
     if (isTauri()) writeRef.current(data);
     else terminalRef.current?.write(previewText(data).replace(/\n/g, `\r\n${previewPrompt(profile)}`));
     callbacksRef.current.onInput?.(data);
@@ -1235,8 +1237,7 @@ export default function TerminalPane({
   };
 
   // xterm sends pasted newlines as \r and may wrap them in bracketed-paste markers.
-  const pastePreview = pendingPaste ? previewText(pendingPaste) : "";
-  const pasteLines = pendingPaste ? pasteLineCount(pendingPaste) : 0;
+  const pasteLines = pendingPaste ? pendingPaste.text.split("\n").length : 0;
 
   return (
     <section
@@ -1309,11 +1310,25 @@ export default function TerminalPane({
       {pendingPaste && (
         <div className="dialog-layer" onMouseDown={(event) => event.stopPropagation()}>
           <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby={`paste-${paneId}`}>
-            <h2 id={`paste-${paneId}`}>Paste {pasteLines} lines?</h2>
-            <p>Each line may run as a separate command as soon as it reaches the shell.</p>
-            <pre className="dialog__preview">{pastePreview.length > 600 ? `${pastePreview.slice(0, 600)}…` : pastePreview}</pre>
+            <h2 id={`paste-${paneId}`}>{pasteLines > 1 ? `Paste ${pasteLines} lines?` : "Paste one line?"}</h2>
+            <p>{pasteLines > 1 ? "Each line may run as a separate command as soon as it reaches the shell. You can change the text first." : "It goes in without running: you press Enter."}</p>
+            <textarea
+              className="dialog__preview dialog__edit"
+              aria-label="Text to paste"
+              spellCheck={false}
+              rows={Math.min(8, Math.max(2, pasteLines))}
+              value={pendingPaste.text}
+              onChange={(event) => setPendingPaste((current) => current && { ...current, text: event.target.value })}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && event.ctrlKey) {
+                  event.preventDefault();
+                  commitPaste();
+                }
+              }}
+            />
             <div className="dialog__actions">
               <button className="button" type="button" onClick={() => { setPendingPaste(null); terminalRef.current?.focus(); }}>Cancel</button>
+              <button className="button" type="button" disabled={pasteLines < 2} title="Drops line continuations (\ ` ^) and joins the lines with spaces" onClick={() => setPendingPaste((current) => current && { ...current, text: joinPastedLines(current.text) })}>Join into one line</button>
               <button className="button button--primary" type="button" autoFocus onClick={commitPaste}>Paste</button>
             </div>
           </div>
