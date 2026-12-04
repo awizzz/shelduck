@@ -1,3 +1,4 @@
+import { language, setLanguage, t } from "./i18n";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -211,6 +212,8 @@ export default function App() {
   });
   const preferencesRef = useRef(preferences);
   preferencesRef.current = preferences;
+  // Before anything renders, so every text below speaks the language picked.
+  setLanguage(preferences.language);
   const [tabs, setTabs] = useState<TerminalTab[]>([]);
   const [activeTabId, setActiveTabId] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -367,7 +370,7 @@ export default function App() {
     root.style.setProperty("--on-accent", readableOn(activeLook.accent));
     root.style.setProperty("--term-surface", surface >= 1 ? theme.background : `color-mix(in srgb, ${theme.background} ${Math.round(surface * 100)}%, transparent)`);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.background);
-    splash.rememberLook({ background: theme.background, foreground: theme.foreground, accent: activeLook.accent, scheme: theme.scheme, animation: preferences.animationLevel });
+    splash.rememberLook({ background: theme.background, foreground: theme.foreground, accent: activeLook.accent, scheme: theme.scheme, animation: preferences.animationLevel, language: language(), starting: t("Starting"), startingApp: t("Starting Shelduck") });
   }, [activeLook.accent, drawn.backgroundMode, micaFailed, nativeHost, preferences, surface, theme]);
 
   // The taskbar button shows the progress of the tab in front, or of one in the background.
@@ -1667,7 +1670,7 @@ export default function App() {
         alternate: { label: "type it without running", run: () => typeIn(entry.command, false) },
       };
     });
-  }, [history, paletteMode]);
+  }, [history, paletteMode, preferences.language]);
 
   const commands = useMemo<PaletteCommand[]>(() => {
     const defaultProfile = resolveProfile();
@@ -1763,7 +1766,7 @@ export default function App() {
       { id: "keyboard", group: "App", label: "Keyboard shortcuts", icon: <Keyboard size={15} />, keywords: "keybindings", run: () => openSettings("keyboard") },
       { id: "profiles", group: "App", label: "Profile settings", icon: <Monitor size={15} />, keywords: "shells wsl ssh custom default", run: () => openSettings("profiles") },
     ];
-  }, [activePane?.id, activeTab, adjustFontSize, closeActivePane, closeTab, copyLastOutput, cycleTab, duplicateTab, shiftActiveTab, groupTab, jumpToCommand, keys, openAsAdmin, openNewTab, openSavedWorkspace, openSearch, saveTabsAsWorkspace, workspaces, openSettings, preferences.customThemes, preferences.tabDensity, profiles, removeTabs, resolveProfile, setTabColor, splitActive, toggleBroadcast, togglePaneZoom, watchTab, runSavedCommand, preferences.savedCommands, saveOutput, recentFolders, logging, recording, toggleRecording, openHistory, toggleLog, togglePin, movePaneToNewTab, evenOutPanes, swapActivePane, broadcastAll, toggleBroadcastAll, openPaneFolder, toggleReadOnly, reopenClosedTab, zoomPane]);
+  }, [preferences.language, activePane?.id, activeTab, adjustFontSize, closeActivePane, closeTab, copyLastOutput, cycleTab, duplicateTab, shiftActiveTab, groupTab, jumpToCommand, keys, openAsAdmin, openNewTab, openSavedWorkspace, openSearch, saveTabsAsWorkspace, workspaces, openSettings, preferences.customThemes, preferences.tabDensity, profiles, removeTabs, resolveProfile, setTabColor, splitActive, toggleBroadcast, togglePaneZoom, watchTab, runSavedCommand, preferences.savedCommands, saveOutput, recentFolders, logging, recording, toggleRecording, openHistory, toggleLog, togglePin, movePaneToNewTab, evenOutPanes, swapActivePane, broadcastAll, toggleBroadcastAll, openPaneFolder, toggleReadOnly, reopenClosedTab, zoomPane]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

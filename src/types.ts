@@ -1,3 +1,4 @@
+import type { LanguagePreference } from "./i18n";
 import type { Cast } from "./recording";
 import type { TerminalTheme } from "./themes";
 import type { LayoutNode } from "./layout";
@@ -172,6 +173,8 @@ export interface AppearancePreferences {
   backgroundImageBlur: number;
   backgroundImageFit: BackgroundFit;
   animationLevel: AnimationLevel;
+  /** The interface's language; "auto" follows the system's. */
+  language: LanguagePreference;
   tabDensity: TabDensity;
   /** Tabs across the title bar, or in a list down the left of the window. */
   tabPosition: TabPosition;

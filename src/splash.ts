@@ -91,7 +91,7 @@ export function drawsText(chunk: string): boolean {
 }
 
 /** What the next launch's loading screen looks like, from the settings in use. */
-export function rememberLook(look: { background: string; foreground: string; accent: string; scheme: "dark" | "light"; animation: string }): void {
+export function rememberLook(look: { background: string; foreground: string; accent: string; scheme: "dark" | "light"; animation: string; language: string; starting: string; startingApp: string }): void {
   try {
     localStorage.setItem(BOOT_KEY, JSON.stringify(look));
   } catch {

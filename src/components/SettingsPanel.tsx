@@ -1,3 +1,4 @@
+import { languageNames, systemLanguage, t, type Language } from "../i18n";
 import { Fragment, createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
 import { Check, ChevronRight, Globe, Info, Keyboard, Monitor, Paintbrush, Palette, Pencil, Plus, RotateCcw, Search, SquareTerminal, ToggleRight, Trash, X } from "lucide-react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -825,6 +826,14 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
               {searching && !found && <p className="settings__empty">Nothing matches “{query.trim()}”.</p>}
               {shows("appearance") && <section className="settings__section" aria-label={searching ? pageLabel("appearance") : undefined}>
                 {searching && <h2 className="settings__section-title">{pageLabel("appearance")}</h2>}
+                <Group title={t("Language")}>
+                  <Row label={t("Language")} description={t("The words of the interface. Your shells and programs speak their own.")}>
+                    <select className="field field--select" value={preferences.language} onChange={(event) => patch("language", event.target.value as AppearancePreferences["language"])} aria-label={t("Language")}>
+                      <option value="auto">{t("Same as the system ({name})", { name: languageNames[systemLanguage()] })}</option>
+                      {(Object.keys(languageNames) as Language[]).map((code) => <option key={code} value={code} lang={code}>{languageNames[code]}</option>)}
+                    </select>
+                  </Row>
+                </Group>
                 <Group title="Theme">
                   <Row label={isWindows ? "Follow Windows" : "Follow the system"} description={preferences.followSystemTheme ? `Pick one dark and one light theme below. The window wears the one that matches ${isWindows ? "Windows' app mode" : "the system's dark or light style"}.` : `Switch between a dark and a light theme with ${isWindows ? "Windows' app mode" : "the system's dark or light style"}.`}>
                     <Switch label={isWindows ? "Follow Windows" : "Follow the system"} checked={preferences.followSystemTheme} onChange={(value) => patch("followSystemTheme", value)} />
