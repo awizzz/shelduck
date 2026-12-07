@@ -40,6 +40,7 @@ Shelduck_<version>_arm64.deb              the same for 64-bit Arm
 Shelduck-<version>-1.aarch64.rpm
 Shelduck_<version>_aarch64.AppImage
 Shelduck_<version>_aarch64.dmg            macOS on Apple silicon, not signed by Apple
+Shelduck_<version>_x64.dmg                the same for Intel Macs
 SHA256SUMS.txt
 ```
 

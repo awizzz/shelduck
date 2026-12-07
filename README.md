@@ -84,13 +84,13 @@ Your login shell opens by default. Bash and zsh get shell integration (command b
 
 ### macOS
 
-New in 3.4, for Macs with Apple silicon: `Shelduck_<version>_aarch64.dmg` from the same [Releases](https://github.com/awizzz/shelduck/releases/latest) page. Drag Shelduck to Applications. It isn't signed by Apple yet, so the first start is refused; allow it in **System Settings → Privacy & Security** (Open Anyway), or run once:
+From the same [Releases](https://github.com/awizzz/shelduck/releases/latest) page: `Shelduck_<version>_aarch64.dmg` for Macs with Apple silicon, `Shelduck_<version>_x64.dmg` for Intel Macs. Drag Shelduck to Applications. It isn't signed by Apple yet, so the first start is refused; allow it in **System Settings → Privacy & Security** (Open Anyway), or run once:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Shelduck.app
 ```
 
-This build is checked by the CI on every change but hasn't been used much yet: tell us what goes wrong in an issue. What stays on Windows applies here too, and the quick terminal and the updater that installs by itself aren't there yet; the app says when a new version is out.
+Updates install themselves, as on Windows, once Shelduck is in a folder it can write to, like Applications. The quick terminal's shortcut is ``Ctrl+` `` there, since ``Cmd+` `` switches windows. The Mac build is checked by the CI on every change but hasn't been used much yet: tell us what goes wrong in an issue. What stays on Windows applies here too.
 
 ## The Shelduck shell
 

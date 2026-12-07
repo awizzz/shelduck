@@ -117,6 +117,9 @@ fn main() {
     }
     let administrator = elevation::is_admin_copy();
     let builder = tauri::Builder::default();
+    // The quick terminal's shortcut on macOS (quick.rs).
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
     // An admin copy keeps to itself: it never hands its launch to an ordinary window,
     // and ordinary launches never reach it.
     let builder = if administrator {

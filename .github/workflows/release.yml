@@ -239,18 +239,24 @@ jobs:
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
         with:
           toolchain: 1.98.1
+          targets: x86_64-apple-darwin
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build the disk image
+      - name: Build the disk image for Apple silicon
         run: npm run tauri build -- --bundles dmg
+
+      # Intel Macs, built on the same Apple silicon runner.
+      - name: Build the disk image for Intel
+        run: npm run tauri build -- --target x86_64-apple-darwin --bundles dmg
 
       - name: Prepare release files
         run: |
           set -euo pipefail
           mkdir -p release
-          cp target/release/bundle/dmg/*.dmg release/
+          cp target/release/bundle/dmg/*.dmg target/x86_64-apple-darwin/release/bundle/dmg/*.dmg release/
+          [ "$(ls release/*.dmg | wc -l)" -eq 2 ] || { echo "Tauri did not produce both disk images."; ls -R target/*/release/bundle target/release/bundle; exit 1; }
           ls -l release
 
       - name: Upload the macOS file

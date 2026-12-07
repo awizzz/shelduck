@@ -28,6 +28,8 @@ pub enum InstallKind {
     Msi,
     /// The Linux AppImage: the new one replaces it, then starts.
     AppImage,
+    /// The macOS app bundle: the one in the new disk image replaces it, then starts.
+    MacApp,
     /// The portable zip, or a build from source: the user downloads it.
     Manual,
 }
@@ -102,6 +104,13 @@ fn newer_version(tag: &str, current: &str) -> Option<semver::Version> {
 /// the app; the MSI bundle marks the executable it ships; an AppImage says where it is
 /// in $APPIMAGE. The .deb and .rpm packages are updated like any other package.
 pub fn install_kind() -> InstallKind {
+    if cfg!(target_os = "macos") {
+        return if mac_bundle().is_some() {
+            InstallKind::MacApp
+        } else {
+            InstallKind::Manual
+        };
+    }
     if cfg!(target_os = "linux") {
         return if appimage().is_some() {
             InstallKind::AppImage
@@ -139,6 +148,26 @@ const LINUX_ARCH: &str = if cfg!(target_arch = "aarch64") {
     "amd64"
 };
 
+/// The disk image's name for this Mac's processor.
+const MAC_ARCH: &str = if cfg!(target_arch = "aarch64") {
+    "aarch64"
+} else {
+    "x64"
+};
+
+/// The `.app` bundle this copy runs from, when it's one that can be replaced: not inside a
+/// disk image still mounted (`/Volumes`), nor a translocated copy macOS made of a quarantined
+/// download (opened once from Downloads before being moved).
+fn mac_bundle() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let bundle = exe.parent()?.parent()?.parent()?.to_path_buf();
+    let path = bundle.to_string_lossy();
+    let replaceable = path.ends_with(".app")
+        && !path.starts_with("/Volumes/")
+        && !path.contains("/AppTranslocation/");
+    replaceable.then_some(bundle)
+}
+
 /// The AppImage this copy runs from.
 fn appimage() -> Option<PathBuf> {
     std::env::var_os("APPIMAGE")
@@ -153,6 +182,7 @@ fn installer_asset(release: &Release, kind: InstallKind) -> Option<&Asset> {
             InstallKind::Installer => name.ends_with(&format!("_{ARCH}-setup.exe")),
             InstallKind::Msi => name.ends_with(".msi") && name.contains(&format!("_{ARCH}")),
             InstallKind::AppImage => name.ends_with(&format!("_{LINUX_ARCH}.appimage")),
+            InstallKind::MacApp => name.ends_with(&format!("_{MAC_ARCH}.dmg")),
             InstallKind::Manual => false,
         }
     })
@@ -298,6 +328,7 @@ fn launch(installer: &Path, kind: InstallKind) -> Result<(), String> {
             command
         }
         InstallKind::AppImage => return replace_appimage(installer),
+        InstallKind::MacApp => return replace_mac_app(installer),
         InstallKind::Manual => return Err("This copy can't update itself.".into()),
     };
     command
@@ -323,6 +354,69 @@ fn replace_appimage(downloaded: &Path) -> Result<(), String> {
     Command::new("sh")
         .args(["-c", "sleep 1; exec \"$0\""])
         .arg(&target)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("Could not start the new version: {error}"))
+}
+
+/// Mounts the disk image, copies its app next to the running one, swaps the two, and starts
+/// the new one once this copy has quit. The old one goes to a temporary folder rather than
+/// being deleted while it still runs.
+fn replace_mac_app(image: &Path) -> Result<(), String> {
+    let bundle = mac_bundle().ok_or("This copy isn't an app in a folder it can be replaced in.")?;
+    let mount = std::env::temp_dir().join(format!("shelduck-update-{}", std::process::id()));
+    fs::create_dir_all(&mount).map_err(|error| error.to_string())?;
+    let attached = Command::new("hdiutil")
+        .args([
+            "attach",
+            "-nobrowse",
+            "-readonly",
+            "-noautoopen",
+            "-mountpoint",
+        ])
+        .arg(&mount)
+        .arg(image)
+        .status()
+        .map_err(|error| format!("Could not open the disk image: {error}"))?;
+    if !attached.success() {
+        return Err("Could not open the disk image.".into());
+    }
+    let result = (|| {
+        let source = fs::read_dir(&mount)
+            .map_err(|error| error.to_string())?
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .find(|path| path.extension().is_some_and(|extension| extension == "app"))
+            .ok_or("The disk image holds no app.")?;
+        let staged = bundle.with_extension("app.new");
+        let _ = fs::remove_dir_all(&staged);
+        // ditto keeps the bundle's links, permissions and extended attributes.
+        let copied = Command::new("ditto")
+            .arg(&source)
+            .arg(&staged)
+            .status()
+            .map_err(|error| format!("Could not copy the new version: {error}"))?;
+        if !copied.success() {
+            return Err("Could not copy the new version.".to_owned());
+        }
+        let retired = std::env::temp_dir().join(format!("Shelduck-old-{}.app", std::process::id()));
+        fs::rename(&bundle, &retired)
+            .map_err(|error| format!("Could not move {}: {error}", bundle.display()))?;
+        if let Err(error) = fs::rename(&staged, &bundle) {
+            let _ = fs::rename(&retired, &bundle);
+            return Err(format!("Could not put the new version in place: {error}"));
+        }
+        Ok(())
+    })();
+    let _ = Command::new("hdiutil")
+        .args(["detach", "-quiet"])
+        .arg(&mount)
+        .status();
+    let _ = fs::remove_dir(&mount);
+    result?;
+    Command::new("sh")
+        .args(["-c", "sleep 1; exec open -n \"$0\""])
+        .arg(&bundle)
         .spawn()
         .map(|_| ())
         .map_err(|error| format!("Could not start the new version: {error}"))
@@ -392,6 +486,7 @@ mod tests {
         let setup = format!("Shelduck_3.0.0_{ARCH}-setup.exe");
         let msi = format!("Shelduck_3.0.0_{ARCH}_en-US.msi");
         let appimage = format!("Shelduck_3.0.0_{LINUX_ARCH}.AppImage");
+        let dmg = format!("Shelduck_3.0.0_{MAC_ARCH}.dmg");
         let release = Release {
             tag_name: "v3.0.0".into(),
             html_url: String::new(),
@@ -407,6 +502,8 @@ mod tests {
                 asset("Shelduck-3.0.0-1.x86_64.rpm"),
                 asset("Shelduck_3.0.0_amd64.AppImage"),
                 asset("Shelduck_3.0.0_aarch64.AppImage"),
+                asset("Shelduck_3.0.0_aarch64.dmg"),
+                asset("Shelduck_3.0.0_x64.dmg"),
                 asset("SHA256SUMS.txt"),
             ],
         };
@@ -416,6 +513,7 @@ mod tests {
             assert_eq!(picked(InstallKind::Msi), Some(msi));
         }
         assert_eq!(picked(InstallKind::AppImage), Some(appimage));
+        assert_eq!(picked(InstallKind::MacApp), Some(dmg));
         assert!(picked(InstallKind::Manual).is_none());
     }
 }
