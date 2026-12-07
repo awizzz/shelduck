@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.6.1
+
+Updates for the .deb and .rpm packages, and a quick terminal that KDE stops asking about.
+
+### Added
+
+- Shelduck installed from the .deb or .rpm package installs its updates itself. It downloads the new package, checks it against the release's SHA256SUMS.txt, and your system asks for your password before installing it. It used to send you to GitHub
+
+### Fixed
+
+- on Wayland, KDE Plasma asked for the quick terminal's shortcut every time Shelduck started, and again whenever a quick terminal setting changed. Shelduck now tells the desktop who it is, and keeps the shortcut you already accepted. KDE asks one last time after this update. The extra entries the old versions left in System Settings → Shortcuts can be removed
+
 ## 3.6.0
 
 Shelduck's own extensions, a page to run the service, and more of macOS and of kitty's images.

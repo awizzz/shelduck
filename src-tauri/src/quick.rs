@@ -702,13 +702,16 @@ mod hotkey {
         use super::super::{portal_trigger, Shortcut};
         use super::{refuse, Request};
         use ashpd::desktop::global_shortcuts::{
-            BindShortcutsOptions, GlobalShortcuts, NewShortcut,
+            BindShortcutsOptions, GlobalShortcuts, ListShortcutsOptions, NewShortcut,
         };
         use ashpd::desktop::{CreateSessionOptions, Session};
         use futures_util::StreamExt;
         use std::sync::mpsc;
 
         const ID: &str = "quick-terminal";
+        /// Who Shelduck is to the portal, so the desktop keeps its shortcut from one start to
+        /// the next. The packages install a hidden `dev.awizz.shelduck.desktop` to go with it.
+        const APP_ID: &str = "dev.awizz.shelduck";
         const NO_PORTAL: &str = "Your desktop doesn't let apps have a global shortcut. KDE Plasma 6 and GNOME 48 or later do.";
 
         pub(super) fn run(requests: mpsc::Receiver<Request>, on_press: impl Fn() + Send + 'static) {
@@ -727,6 +730,11 @@ mod hotkey {
                 }
             });
             runtime.block_on(async move {
+                // Must come before any other portal call. Without it, KDE takes each start
+                // for a new app and asks for the shortcut again. Portals before 1.19 lack it.
+                if let Ok(app_id) = APP_ID.parse() {
+                    let _ = ashpd::register_host_app(app_id).await;
+                }
                 let Ok(portal) = GlobalShortcuts::new().await else {
                     while let Some(Request::Set(_, reply)) = incoming.recv().await {
                         let _ = reply.send(Err(NO_PORTAL.to_owned()));
@@ -737,10 +745,18 @@ mod hotkey {
                     return;
                 };
                 let mut session: Option<Session<GlobalShortcuts>> = None;
+                let mut bound: Option<Shortcut> = None;
                 loop {
                     tokio::select! {
                         request = incoming.recv() => {
                             let Some(Request::Set(shortcut, reply)) = request else { return };
+                            // The other quick terminal settings come through here too: the
+                            // same shortcut keeps its session rather than asking the desktop again.
+                            if shortcut == bound && (session.is_some() || shortcut.is_none()) {
+                                let _ = reply.send(Ok(()));
+                                continue;
+                            }
+                            bound = None;
                             if let Some(old) = session.take() {
                                 let _ = old.close().await;
                             }
@@ -749,8 +765,9 @@ mod hotkey {
                                 continue;
                             };
                             match bind(&portal, &shortcut).await {
-                                Ok(bound) => {
-                                    session = Some(bound);
+                                Ok(opened) => {
+                                    session = Some(opened);
+                                    bound = Some(shortcut);
                                     let _ = reply.send(Ok(()));
                                 }
                                 Err(error) => {
@@ -768,8 +785,9 @@ mod hotkey {
             });
         }
 
-        /// A session with the shortcut. The desktop may show the user a dialog first, and
-        /// keeps the trigger they choose; `shortcut` is only a suggestion.
+        /// A session with the shortcut. The first time, the desktop shows the user a dialog
+        /// and keeps the trigger they choose (`shortcut` is only a suggestion); after that it
+        /// already lists it, and it's changed in the desktop's own settings.
         async fn bind(
             portal: &GlobalShortcuts,
             shortcut: &Shortcut,
@@ -778,6 +796,18 @@ mod hotkey {
                 .create_session(CreateSessionOptions::default())
                 .await
                 .map_err(|_| NO_PORTAL.to_owned())?;
+            let known = match portal
+                .list_shortcuts(&session, ListShortcutsOptions::default())
+                .await
+            {
+                Ok(request) => request
+                    .response()
+                    .is_ok_and(|listed| listed.shortcuts().iter().any(|listed| listed.id() == ID)),
+                Err(_) => false,
+            };
+            if known {
+                return Ok(session);
+            }
             let trigger = portal_trigger(shortcut);
             let wanted = NewShortcut::new(ID, "Show or hide the quick terminal")
                 .preferred_trigger(trigger.as_deref());

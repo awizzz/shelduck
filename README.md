@@ -31,7 +31,7 @@ Download the latest installer from [Releases](https://github.com/awizzz/shelduck
 Releases are not code-signed yet, so Windows SmartScreen may warn you the first time. Check the file against `SHA256SUMS.txt` from the same release before you continue:
 
 ```powershell
-Get-FileHash '.\Shelduck_3.6.0_x64-setup.exe' -Algorithm SHA256
+Get-FileHash '.\Shelduck_3.6.1_x64-setup.exe' -Algorithm SHA256
 ```
 
 With winget, which comes with Windows 11 and current Windows 10. `--scope user` picks the per-user setup and `--scope machine` the MSI, and `winget upgrade Awizz.Shelduck` follows new releases:
@@ -54,13 +54,13 @@ From the same [Releases](https://github.com/awizzz/shelduck/releases/latest) pag
 
 - `Shelduck_<version>_amd64.deb`: Debian, Ubuntu, Linux Mint, Pop!_OS
 - `Shelduck-<version>-1.x86_64.rpm`: Fedora, openSUSE, RHEL and the like
-- `Shelduck_<version>_amd64.AppImage`: any distribution, nothing to install, and it updates itself
+- `Shelduck_<version>_amd64.AppImage`: any distribution, nothing to install
 - `arm64` and `aarch64` versions of the three for 64-bit Arm machines
 
 ```sh
-sudo apt install ./Shelduck_3.6.0_amd64.deb
-sudo dnf install ./Shelduck-3.6.0-1.x86_64.rpm
-chmod +x Shelduck_3.6.0_amd64.AppImage && ./Shelduck_3.6.0_amd64.AppImage
+sudo apt install ./Shelduck_3.6.1_amd64.deb
+sudo dnf install ./Shelduck-3.6.1-1.x86_64.rpm
+chmod +x Shelduck_3.6.1_amd64.AppImage && ./Shelduck_3.6.1_amd64.AppImage
 ```
 
 To get updates with the rest of the system, add Shelduck's repository instead. On Debian, Ubuntu and their relatives:
@@ -78,7 +78,7 @@ sudo curl -fsSL -o /etc/yum.repos.d/shelduck.repo https://shelduck.awizz.space/r
 sudo dnf install shelduck
 ```
 
-`sha256sum -c SHA256SUMS.txt --ignore-missing` checks what you downloaded. You need a distribution from 2022 or later (glibc 2.35 and WebKitGTK 4.1): Ubuntu 22.04, Debian 12, Fedora 36 or newer. AppImages need FUSE 2, which Ubuntu 24.04 leaves out: `sudo apt install libfuse2t64`.
+All three install their own updates. The AppImage replaces itself; the packages ask for your password through your system's dialog (pkexec), then apt or dnf installs the new version. `sha256sum -c SHA256SUMS.txt --ignore-missing` checks what you downloaded. You need a distribution from 2022 or later (glibc 2.35 and WebKitGTK 4.1): Ubuntu 22.04, Debian 12, Fedora 36 or newer. AppImages need FUSE 2, which Ubuntu 24.04 leaves out: `sudo apt install libfuse2t64`.
 
 Your login shell opens by default. Bash and zsh get shell integration (command blocks, notifications, new tabs in the same folder), `Ctrl+Z` suspends a program in the Shelduck shell as in bash, and the deb and rpm packages add the `shelduck` command. What stays on Windows: the default terminal, the Explorer menu, administrator windows and Mica.
 

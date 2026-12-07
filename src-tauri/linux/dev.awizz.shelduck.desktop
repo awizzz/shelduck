@@ -1,0 +1,11 @@
+# Names Shelduck to the desktop's portals (its global shortcut), under the app's id.
+# Shelduck.desktop is the one menus show.
+[Desktop Entry]
+Type=Application
+Name=Shelduck
+Exec=shelduck
+TryExec=shelduck
+Icon=shelduck
+StartupWMClass=shelduck
+Terminal=false
+NoDisplay=true

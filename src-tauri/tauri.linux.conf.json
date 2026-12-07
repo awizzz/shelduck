@@ -30,7 +30,8 @@
         ],
         "files": {
           "/usr/bin/nebula-terminal": "linux/nebula-terminal",
-          "/usr/bin/nebula-sh": "linux/nebula-sh"
+          "/usr/bin/nebula-sh": "linux/nebula-sh",
+          "/usr/share/applications/dev.awizz.shelduck.desktop": "linux/dev.awizz.shelduck.desktop"
         }
       },
       "rpm": {
@@ -40,7 +41,8 @@
         ],
         "files": {
           "/usr/bin/nebula-terminal": "linux/nebula-terminal",
-          "/usr/bin/nebula-sh": "linux/nebula-sh"
+          "/usr/bin/nebula-sh": "linux/nebula-sh",
+          "/usr/share/applications/dev.awizz.shelduck.desktop": "linux/dev.awizz.shelduck.desktop"
         }
       },
       "appimage": {

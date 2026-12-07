@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowUpRight, Download, X } from "lucide-react";
 import { openExternal } from "../external";
 import { t } from "../i18n";
-import { installUpdate, type UpdateInfo } from "../updates";
+import { asksForPassword, installUpdate, type UpdateInfo } from "../updates";
 
 interface UpdateBannerProps {
   update: UpdateInfo;
@@ -32,7 +32,7 @@ export default function UpdateBanner({ update, onDismiss }: UpdateBannerProps) {
           <p className="update__title">{t("Shelduck {version} is available", { version: update.version })}</p>
           <p className="update__text">
             {error ?? (installing
-              ? t("Downloading and checking the update. The app restarts when it's installed.")
+              ? (asksForPassword(update.install) ? t("Downloading and checking the update. Your system asks for your password to install it, then the app restarts.") : t("Downloading and checking the update. The app restarts when it's installed."))
               : t("You have {version}.", { version: update.current }))}
           </p>
         </div>
