@@ -630,8 +630,6 @@ kbd { font: inherit; }
   max-height: calc(100vh - 16px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
 }
 .menu:focus-visible { outline: none; }
 .menu__heading { padding: 6px 10px 4px; color: var(--text-3); font-size: 11px; font-weight: 600; }
@@ -743,7 +741,7 @@ kbd { font: inherit; }
 .palette__search { flex: none; height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); color: var(--text-3); }
 .palette__search input { flex: 1; height: 100%; border: 0; background: transparent; color: var(--text); font-size: 14px; outline: none; }
 .palette__search input::placeholder { color: var(--text-3); }
-.palette__results { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 6px 6px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.palette__results { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 6px 6px; }
 .palette__group { padding: 10px 10px 4px; color: var(--text-3); font-size: 11px; font-weight: 600; }
 .palette__item {
   min-height: 34px;
@@ -1119,7 +1117,7 @@ kbd { font: inherit; }
 .settings__header { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 6px 32px; }
 .settings__header h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
 .settings__note { margin: 0 20px 10px 32px; color: var(--warning); font-size: 12px; }
-.settings__scroll { overflow-y: auto; padding: 0 32px 32px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.settings__scroll { overflow-y: auto; padding: 0 32px 32px; }
 .settings__page { animation: page-in var(--dur-3) var(--ease-out); }
 .settings__section-title { margin: 8px 0 12px; color: var(--text-3); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .settings__empty { margin: 24px 0; color: var(--text-2); }
@@ -1418,3 +1416,36 @@ kbd { font: inherit; }
 .extensions__search .field { flex: 1; min-width: 0; }
 .extensions__report { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
 .extensions__report .field { flex: 1 1 240px; min-width: 0; }
+
+/* Scroll bars of the app itself (Settings, the palette, menus, the tab list): a thin pill on
+   no track, a little wider under the pointer. Drawn the same in WebView2 and WebKitGTK, which
+   both read these; Chromium would ignore them if scrollbar-width or scrollbar-color were set. */
+::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-thumb {
+  min-height: 36px;
+  border: 4px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--text) 24%, transparent) padding-box;
+}
+::-webkit-scrollbar-thumb:hover { border-width: 3px; background-color: color-mix(in oklab, var(--text) 38%, transparent); }
+::-webkit-scrollbar-thumb:active { background-color: color-mix(in oklab, var(--text) 50%, transparent); }
+
+/* The terminal's scroll bar (xterm.js draws it, with the marks of failed commands and search
+   results under it): moved into the pane's padding, against its edge, and drawn as a pill. */
+.terminal .xterm .xterm-scrollable-element > .scrollbar.vertical,
+.terminal .xterm .xterm-decoration-overview-ruler { right: min(0px, calc(3px - var(--terminal-padding, 0px))) !important; }
+.terminal .xterm .xterm-decoration-overview-ruler { position: absolute; z-index: 10; opacity: 0.85; }
+.terminal .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
+  left: 2px !important;
+  width: 4px !important;
+  border-radius: 999px;
+  transition: left var(--dur-1) var(--ease-out), width var(--dur-1) var(--ease-out), background-color var(--dur-1);
+}
+.terminal .xterm .xterm-scrollable-element > .scrollbar.vertical:hover > .slider,
+.terminal .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider.active {
+  left: 1px !important;
+  width: 6px !important;
+}
+:root[data-animation="off"] .terminal .xterm .scrollbar.vertical > .slider { transition: none; }

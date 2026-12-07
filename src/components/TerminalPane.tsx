@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { Terminal, type IMarker } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -1259,7 +1259,7 @@ export default function TerminalPane({
     <section
       ref={sectionRef}
       className={`terminal ${focused ? "is-focused" : ""}`}
-      style={{ padding: preferences.terminalPadding }}
+      style={{ padding: preferences.terminalPadding, "--terminal-padding": `${preferences.terminalPadding}px` } as CSSProperties}
       data-state={connectionState}
       data-mark-mode={marking || undefined}
       aria-label={t("{name} terminal", { name: profile.name })}
