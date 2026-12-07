@@ -21,7 +21,7 @@ indexmap = "2.14.2"
 jiff = "0.2.37"
 nu-ansi-term = "0.50.3"
 os_pipe = "1.2.3"
-reedline = "0.52.0"
+reedline = "0.53.0"
 regex = "1.13.1"
 # sed, from the uutils project, on the same uucore as the coreutils commands.
 sed = "0.3.0"
