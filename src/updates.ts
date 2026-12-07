@@ -2,7 +2,10 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { version } from "../package.json";
 import { t } from "./i18n";
 
-export type InstallKind = "installer" | "msi" | "appImage" | "macApp" | "manual";
+export type InstallKind = "installer" | "msi" | "appImage" | "macApp" | "deb" | "rpm" | "manual";
+
+/** Installing a package asks for the system password first. */
+export const asksForPassword = (kind: InstallKind) => kind === "deb" || kind === "rpm";
 
 export interface UpdateInfo {
   version: string;

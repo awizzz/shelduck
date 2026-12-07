@@ -10,7 +10,7 @@ import { version } from "../../package.json";
 import appIcon from "../assets/icon.svg";
 import { deleteCustomProfile, draftOf, listCustomProfiles, newDraft, saveCustomProfile, splitArguments, sshCommand } from "../customProfiles";
 import { openExternal } from "../external";
-import { checkForUpdate, installUpdate, markChecked, type UpdateInfo } from "../updates";
+import { asksForPassword, checkForUpdate, installUpdate, markChecked, type UpdateInfo } from "../updates";
 import { globalShortcutFromEvent, globalShortcutLabel, keyboardLayout } from "../quickShortcut";
 import { shortcutFromEvent } from "../keys";
 import { DEFAULT_WORD_SEPARATORS, defaultFontFamily, defaultKeybindings, exportAppearance, importAppearance, keybindingLabels } from "../preferences";
@@ -220,7 +220,7 @@ function UpdateCheck() {
     checking: t("Checking GitHub…"),
     current: t("You have the latest version."),
     available: update && t("Version {version} is available.", { version: update.version }),
-    installing: t("Downloading and checking the update. The app restarts when it's installed."),
+    installing: update && asksForPassword(update.install) ? t("Downloading and checking the update. Your system asks for your password to install it, then the app restarts.") : t("Downloading and checking the update. The app restarts when it's installed."),
     error: state.kind === "error" ? t(state.message) : undefined,
   }[state.kind];
 

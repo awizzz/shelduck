@@ -318,6 +318,7 @@ const app: Record<string, string> = {
   // Updates
   "Shelduck {version} is available": "Shelduck {version} est disponible",
   "Downloading and checking the update. The app restarts when it's installed.": "Téléchargement et vérification de la mise à jour. L’application redémarre une fois l’installation terminée.",
+  "Downloading and checking the update. Your system asks for your password to install it, then the app restarts.": "Téléchargement et vérification de la mise à jour. Le système vous demande votre mot de passe pour l’installer, puis l’application redémarre.",
   "You have {version}.": "Vous avez la version {version}.",
   "What's new": "Nouveautés",
   "Later": "Plus tard",
