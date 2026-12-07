@@ -31,7 +31,7 @@ Download the latest installer from [Releases](https://github.com/awizzz/shelduck
 Releases are not code-signed yet, so Windows SmartScreen may warn you the first time. Check the file against `SHA256SUMS.txt` from the same release before you continue:
 
 ```powershell
-Get-FileHash '.\Shelduck_3.5.0_x64-setup.exe' -Algorithm SHA256
+Get-FileHash '.\Shelduck_3.5.1_x64-setup.exe' -Algorithm SHA256
 ```
 
 With winget, which comes with Windows 11 and current Windows 10. `--scope user` picks the per-user setup and `--scope machine` the MSI, and `winget upgrade Awizz.Shelduck` follows new releases:
@@ -58,9 +58,9 @@ From the same [Releases](https://github.com/awizzz/shelduck/releases/latest) pag
 - `arm64` and `aarch64` versions of the three for 64-bit Arm machines
 
 ```sh
-sudo apt install ./Shelduck_3.5.0_amd64.deb
-sudo dnf install ./Shelduck-3.5.0-1.x86_64.rpm
-chmod +x Shelduck_3.5.0_amd64.AppImage && ./Shelduck_3.5.0_amd64.AppImage
+sudo apt install ./Shelduck_3.5.1_amd64.deb
+sudo dnf install ./Shelduck-3.5.1-1.x86_64.rpm
+chmod +x Shelduck_3.5.1_amd64.AppImage && ./Shelduck_3.5.1_amd64.AppImage
 ```
 
 To get updates with the rest of the system, add Shelduck's repository instead. On Debian, Ubuntu and their relatives:

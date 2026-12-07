@@ -159,9 +159,10 @@ export function xtermTheme(theme: TerminalTheme, accent: string) {
     selectionBackground: mix(accent, theme.background, theme.scheme === "light" ? 0.25 : 0.3),
     // The scrollbar needs no line beside it, and xterm's is white.
     overviewRulerBorder: "#00000000",
-    scrollbarSliderBackground: `${theme.foreground}1f`,
-    scrollbarSliderHoverBackground: `${theme.foreground}33`,
-    scrollbarSliderActiveBackground: `${theme.foreground}47`,
+    // A thin pill (styles.css), so a little stronger than xterm's wide bar would need.
+    scrollbarSliderBackground: `${theme.foreground}38`,
+    scrollbarSliderHoverBackground: `${theme.foreground}5c`,
+    scrollbarSliderActiveBackground: `${theme.foreground}80`,
     black, red, green, yellow, blue, magenta, cyan, white,
     brightBlack, brightRed, brightGreen, brightYellow, brightBlue, brightMagenta, brightCyan, brightWhite,
   };
