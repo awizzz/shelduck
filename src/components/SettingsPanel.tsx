@@ -1,9 +1,10 @@
+import AdminPage from "./AdminPage";
 import ExtensionsPage, { type ExtensionsPageProps } from "./ExtensionsPage";
 import { Group, Row, SearchContext, Switch } from "./settingsParts";
 import { service, signIn, type Account, type DeviceSignIn } from "../cloud";
 import { language, languageNames, plural, systemLanguage, t, type Language } from "../i18n";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
-import { Check, ChevronRight, Globe, Info, Keyboard, Monitor, Paintbrush, Palette, Pencil, Plus, RotateCcw, Search, SquareTerminal, ToggleRight, Trash, X, UserRound, Blocks } from "lucide-react";
+import { Check, ChevronRight, Globe, Info, Keyboard, Monitor, Paintbrush, Palette, Pencil, Plus, RotateCcw, Search, SquareTerminal, ToggleRight, Trash, X, UserRound, Blocks, ChartColumn } from "lucide-react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { version } from "../../package.json";
 import appIcon from "../assets/icon.svg";
@@ -76,7 +77,7 @@ interface SettingsPanelProps {
   backdrop?: { url: string; theme: TerminalTheme };
 }
 
-export type SettingsPage = "appearance" | "terminal" | "profiles" | "keyboard" | "behavior" | "extensions" | "account" | "about";
+export type SettingsPage = "appearance" | "terminal" | "profiles" | "keyboard" | "behavior" | "extensions" | "account" | "service" | "about";
 
 const pages: Array<{ id: SettingsPage; label: string; icon: typeof Palette }> = [
   { id: "appearance", label: "Appearance", icon: Palette },
@@ -86,6 +87,7 @@ const pages: Array<{ id: SettingsPage; label: string; icon: typeof Palette }> = 
   { id: "behavior", label: "Behavior", icon: ToggleRight },
   { id: "extensions", label: "Extensions", icon: Blocks },
   { id: "account", label: "Account", icon: UserRound },
+  { id: "service", label: "Service", icon: ChartColumn },
   { id: "about", label: "About", icon: Info },
 ];
 
@@ -861,7 +863,7 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
           </label>
           <div className="settings__nav-items">
             <span className="settings__indicator" aria-hidden="true" />
-            {pages.map(({ id, label, icon: Icon }) => (
+            {pages.filter(({ id }) => id !== "service" || account?.admin).map(({ id, label, icon: Icon }) => (
               <button key={id} type="button" aria-current={!searching && page === id ? "page" : undefined} onClick={() => { setQuery(""); setPage(id); }}>
                 <Icon size={16} strokeWidth={1.7} aria-hidden="true" />
                 {t(label)}
@@ -1414,6 +1416,11 @@ export default function SettingsPanel({ open, initialPage, profiles, preferences
                     <button className="button" type="button" onClick={() => openExternal(language() === "fr" ? "https://shelduck.awizz.space/fr/privacy/" : "https://shelduck.awizz.space/privacy/")}>{t("Read the privacy page")}</button>
                   </Row>
                 </Group>
+              </section>}
+
+              {account?.admin && shows("service") && <section className="settings__section" aria-label={searching ? pageLabel("service") : undefined}>
+                {searching && <h2 className="settings__section-title">{pageLabel("service")}</h2>}
+                <AdminPage account={account} />
               </section>}
 
               {shows("about") && <section className="settings__section" aria-label={searching ? pageLabel("about") : undefined}>

@@ -69,9 +69,10 @@ test("usage counts add up per day, without anything that tells who", async () =>
   await call("POST", "/api/usage", { body: report, ip: "1.1.1.1" });
   await call("POST", "/api/usage", { body: { ...report, os: "windows" }, ip: "2.2.2.2" });
   const token = await signIn();
-  const { rows } = (await call("GET", "/api/admin/usage", { token })).json;
+  const { rows, daily } = (await call("GET", "/api/admin/usage", { token })).json;
+  assert.deepEqual(daily.map((row) => [row.day, row.count]), [["2026-12-04", 2]]);
+  assert.equal((await call("GET", "/api/account", { token })).json.admin, true);
   const count = (metric, value) => rows.find((row) => row.metric === metric && row.value === value)?.count;
-  assert.equal(count("reports", "all"), 2);
   assert.equal(count("os", "linux"), 1);
   assert.equal(count("feature", "tabGroups"), 2);
   assert.equal(count("feature", "<script>"), undefined);
@@ -92,7 +93,10 @@ test("publishing, finding, installing and reporting extensions", async () => {
   assert.equal(installed.json.package.version, "1.1.0");
   assert.equal((await call("GET", "/api/extensions/nord-plus")).json.installs, 1);
   assert.equal((await call("POST", "/api/extensions/nord-plus/report", { body: { reason: "Steals the clipboard" } })).status, 201);
-  assert.equal((await call("GET", "/api/admin/reports", { token })).json.reports[0].reason, "Steals the clipboard");
+  const [report] = (await call("GET", "/api/admin/reports", { token })).json.reports;
+  assert.deepEqual([report.id, report.name, report.reason], ["nord-plus", "Nord Plus", "Steals the clipboard"]);
+  await call("DELETE", `/api/admin/reports/${report.report}`, { token });
+  assert.equal((await call("GET", "/api/admin/reports", { token })).json.reports.length, 0);
   assert.equal((await call("DELETE", "/api/extensions/nord-plus", { token })).status, 200);
   assert.equal((await call("GET", "/api/extensions/nord-plus")).status, 404);
 });

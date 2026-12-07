@@ -100,7 +100,7 @@ export function createService({ db, github, admins = [], now = Date.now }) {
       const profile = await github.user(answer.access_token);
       return reply(200, { status: "signed-in", ...signIn(profile) });
     },
-    "GET /api/account": ({ session }) => reply(200, { login: session.login, avatarUrl: session.avatarUrl }),
+    "GET /api/account": ({ session }) => reply(200, { login: session.login, avatarUrl: session.avatarUrl, admin: isAdmin(session) }),
     "POST /api/auth/sign-out": ({ session }) => {
       db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hash(session.token));
       return reply(200, {});
@@ -145,8 +145,10 @@ export function createService({ db, github, admins = [], now = Date.now }) {
       if (!isAdmin(session)) return fail(403, "Only the people who run Shelduck see this.");
       const days = Math.min(90, Math.max(1, Number(query.get("days")) || 30));
       const since = new Date(now() - days * DAY).toISOString().slice(0, 10);
-      const rows = db.prepare("SELECT metric, value, SUM(count) AS count FROM usage WHERE day >= ? GROUP BY metric, value ORDER BY metric, count DESC").all(since);
-      return reply(200, { days, rows });
+      const rows = db.prepare("SELECT metric, value, SUM(count) AS count FROM usage WHERE day >= ? AND metric != 'reports' GROUP BY metric, value ORDER BY metric, count DESC").all(since);
+      // One report a day per computer that said yes: the count of a day is how many were used.
+      const daily = db.prepare("SELECT day, count FROM usage WHERE day >= ? AND metric = 'reports' ORDER BY day").all(since);
+      return reply(200, { days, rows, daily });
     },
 
     "GET /api/extensions": ({ query }) => {
@@ -204,7 +206,12 @@ export function createService({ db, github, admins = [], now = Date.now }) {
     },
     "GET /api/admin/reports": ({ session }) => {
       if (!isAdmin(session)) return fail(403, "Only the people who run Shelduck see this.");
-      return reply(200, { reports: db.prepare("SELECT r.extension_id AS id, r.reason, r.created_at AS at FROM reports r ORDER BY r.created_at DESC LIMIT 200").all() });
+      return reply(200, { reports: db.prepare("SELECT r.id AS report, r.extension_id AS id, e.name, r.reason, r.created_at AS at FROM reports r JOIN extensions e ON e.id = r.extension_id ORDER BY r.created_at DESC LIMIT 200").all() });
+    },
+    "DELETE /api/admin/reports/:report": ({ session, report }) => {
+      if (!isAdmin(session)) return fail(403, "Only the people who run Shelduck see this.");
+      db.prepare("DELETE FROM reports WHERE id = ?").run(report);
+      return reply(200, {});
     },
   };
 
@@ -212,13 +219,14 @@ export function createService({ db, github, admins = [], now = Date.now }) {
 
   return async function handle(request) {
     const match = /^\/api\/extensions\/([a-z0-9][a-z0-9-]{1,39})(\/package|\/report)?$/.exec(request.path);
-    const route = match ? `${request.method} /api/extensions/:id${match[2] ?? ""}` : `${request.method} ${request.path}`;
+    const reportMatch = /^\/api\/admin\/reports\/(\d{1,12})$/.exec(request.path);
+    const route = match ? `${request.method} /api/extensions/:id${match[2] ?? ""}` : reportMatch ? `${request.method} /api/admin/reports/:report` : `${request.method} ${request.path}`;
     const run = routes[route];
     if (!run) return fail(404, "Nothing here.");
     const session = sessionFor(request.headers);
     if (!PUBLIC.has(route) && !session) return fail(401, "Sign in first.");
     try {
-      return await run({ ...request, session, id: match?.[1] });
+      return await run({ ...request, session, id: match?.[1], report: reportMatch ? Number(reportMatch[1]) : undefined });
     } catch (error) {
       console.error(route, error);
       return fail(500, "Something went wrong on the server.");
