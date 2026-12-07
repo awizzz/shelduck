@@ -1,0 +1,14 @@
+{
+  "id": "failure-notifier",
+  "name": "Failure notifier",
+  "version": "1.0.0",
+  "description": "Tells you when a command that ran 10 seconds or more fails, even in the tab you're looking at, and runs the last failure again from the palette.",
+  "plugin": {
+    "main": "plugin.js",
+    "permissions": [
+      "terminal:read",
+      "terminal:write",
+      "notifications"
+    ]
+  }
+}

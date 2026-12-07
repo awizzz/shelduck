@@ -1,0 +1,49 @@
+{
+  "id": "git-helpers",
+  "name": "Git helpers",
+  "version": "1.0.0",
+  "description": "Saved commands for the Git chores you type every day, and conflicts and fatal errors in color.",
+  "contributes": {
+    "savedCommands": [
+      {
+        "name": "Git: what changed",
+        "command": "git status --short --branch"
+      },
+      {
+        "name": "Git: history as a graph",
+        "command": "git log --oneline --graph --decorate -20"
+      },
+      {
+        "name": "Git: undo the last commit, keep the changes",
+        "command": "git reset --soft HEAD~1"
+      },
+      {
+        "name": "Git: switch to a branch",
+        "command": "git switch {{branch}}"
+      },
+      {
+        "name": "Git: new branch",
+        "command": "git switch -c {{branch}}"
+      },
+      {
+        "name": "Git: update and clean up",
+        "command": "git fetch --prune\ngit pull --ff-only"
+      }
+    ],
+    "highlights": [
+      {
+        "text": "CONFLICT",
+        "color": "red",
+        "notify": true
+      },
+      {
+        "text": "fatal:",
+        "color": "red"
+      },
+      {
+        "text": "/^error: .*/",
+        "color": "orange"
+      }
+    ]
+  }
+}

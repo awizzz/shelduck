@@ -1,0 +1,34 @@
+{
+  "id": "log-highlights",
+  "name": "Log highlights",
+  "version": "1.0.0",
+  "description": "Errors, warnings, panics and stack traces in color in every pane, in the words most tools use.",
+  "contributes": {
+    "highlights": [
+      {
+        "text": "/\\b(ERROR|FATAL|CRITICAL)\\b/",
+        "color": "red"
+      },
+      {
+        "text": "/\\b(WARN|WARNING)\\b/",
+        "color": "yellow"
+      },
+      {
+        "text": "Traceback (most recent call last)",
+        "color": "red"
+      },
+      {
+        "text": "panicked at",
+        "color": "red"
+      },
+      {
+        "text": "npm ERR!",
+        "color": "red"
+      },
+      {
+        "text": "/\\b(SUCCESS|PASSED)\\b/",
+        "color": "green"
+      }
+    ]
+  }
+}

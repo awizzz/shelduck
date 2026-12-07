@@ -1,0 +1,13 @@
+{
+  "id": "copy-last-command",
+  "name": "Copy last command",
+  "version": "1.0.0",
+  "description": "Two palette commands: copy the last command you ran, or copy it with a cd to its folder in front, to paste in a note or a chat.",
+  "plugin": {
+    "main": "plugin.js",
+    "permissions": [
+      "terminal:read",
+      "clipboard"
+    ]
+  }
+}

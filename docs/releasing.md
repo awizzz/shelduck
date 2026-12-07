@@ -40,6 +40,7 @@ Shelduck_<version>_arm64.deb              the same for 64-bit Arm
 Shelduck-<version>-1.aarch64.rpm
 Shelduck_<version>_aarch64.AppImage
 Shelduck_<version>_aarch64.dmg            macOS on Apple silicon, not signed by Apple
+Shelduck_<version>_x64.dmg                the same for Intel Macs
 SHA256SUMS.txt
 ```
 
@@ -48,7 +49,7 @@ SHA256SUMS.txt
 When the repository is public, each file also gets a GitHub build-provenance attestation:
 
 ```powershell
-gh attestation verify '.\Shelduck_3.5.1_x64-setup.exe' --repo awizzz/shelduck
+gh attestation verify '.\Shelduck_3.6.0_x64-setup.exe' --repo awizzz/shelduck
 ```
 
 Releases are not Authenticode-signed yet. Never commit certificates, signing tokens or private keys.

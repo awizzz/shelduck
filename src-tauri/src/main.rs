@@ -8,6 +8,7 @@ mod extension;
 mod files;
 mod former;
 mod history;
+mod images;
 mod integration;
 mod launcher;
 mod platform;
@@ -117,6 +118,9 @@ fn main() {
     }
     let administrator = elevation::is_admin_copy();
     let builder = tauri::Builder::default();
+    // The quick terminal's shortcut on macOS (quick.rs).
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
     // An admin copy keeps to itself: it never hands its launch to an ordinary window,
     // and ordinary launches never reach it.
     let builder = if administrator {
@@ -206,6 +210,7 @@ fn main() {
             upload::upload_files,
             profiles::home_folder,
             extension::read_extension_folder,
+            images::read_image_file,
             pty::attach_session,
             windows::move_tab,
             windows::window_under_cursor,

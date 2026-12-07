@@ -265,6 +265,8 @@ export default function TerminalPane({
   /** The file this pane records to, while it does. */
   const [recordFile, setRecordFile] = useState<{ name: string; path: string } | null>(null);
   const stopRecordRef = useRef<() => void>(() => undefined);
+  /** The images addon, while images are on: kitty's "delete every image" resets it. */
+  const imagesRef = useRef<{ reset(): void } | null>(null);
   /** Takes the shell's output and size changes while the pane is recorded. */
   const recorderRef = useRef<Recorder | null>(null);
   const blockActionsRef = useRef<{ command: () => string; output: () => string; markdown: () => string; rerun: () => void }>({ command: () => "", output: () => "", markdown: () => "", rerun: () => undefined });
@@ -702,14 +704,32 @@ export default function TerminalPane({
       // Kitty images become iTerm2 ones, which xterm.js draws; with images off they're dropped.
       const kitty = kittyGraphics((reply) => {
         if (preferencesRef.current.terminalImages) writeRaw(reply);
+      }, {
+        // A server's files aren't this computer's: an SSH pane reads none.
+        readFile: profile.kind === "ssh" ? undefined : (path, temporary) => invoke<string>("read_image_file", { path, temporary }),
+        clearImages: () => imagesRef.current?.reset(),
       });
+      const show = (chunk: string) => {
+        // Ready once xterm has taken the text in; it is drawn on the next frame.
+        if (!drawn && drawsText(chunk)) terminal.write(chunk, ready);
+        else terminal.write(chunk);
+      };
+      // Output that came after an image being read from a file waits for it, in order.
+      let reading: Promise<void> | null = null;
       channel.onmessage = (message) => {
         if (disposed) return;
         if (message.event === "output" && message.data.chunk) {
           const chunk = kitty.transform(message.data.chunk);
-          // Ready once xterm has taken the text in; it is drawn on the next frame.
-          if (!drawn && drawsText(chunk)) terminal.write(chunk, ready);
-          else terminal.write(chunk);
+          if (reading || typeof chunk !== "string") {
+            const waited: Promise<void> = (reading ?? Promise.resolve()).then(() => chunk).then((text) => {
+              if (!disposed) show(text);
+            }).finally(() => {
+              if (reading === waited) reading = null;
+            });
+            reading = waited;
+          } else {
+            show(chunk);
+          }
           recorderRef.current?.output(message.data.chunk);
           if (!visibleRef.current) callbacksRef.current.onActivity();
           callbacksRef.current.onOutput?.();
@@ -1115,10 +1135,12 @@ export default function TerminalPane({
         const images = new ImageAddon({ sixelSupport: true, iipSupport: true, storageLimit: 64, showPlaceholder: true });
         terminal.loadAddon(images);
         addon = images;
+        imagesRef.current = images;
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
+      imagesRef.current = null;
       try {
         addon?.dispose();
       } catch {

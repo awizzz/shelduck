@@ -122,6 +122,8 @@ pub struct QuickTerminal {
 
 impl QuickTerminal {
     pub fn new(app: AppHandle) -> Self {
+        #[cfg(target_os = "macos")]
+        let _ = hotkey::APP.set(app.clone());
         Self {
             keep_running: AtomicBool::new(false),
             height: Mutex::new(0.5),
@@ -392,6 +394,56 @@ fn evdev_code(key: Key) -> Option<u32> {
         Key::Virtual(0x2d) => 110,
         Key::Virtual(0x2e) => 111,
         Key::Virtual(_) => return None,
+    })
+}
+
+/// The key by its DOM name (`KeyboardEvent.code`), as the settings write it: "Backquote", "KeyT".
+#[cfg(any(target_os = "macos", test))]
+fn code_name(key: Key) -> Option<String> {
+    const LETTERS: [(u32, &str); 3] =
+        [(0x10, "QWERTYUIOP"), (0x1e, "ASDFGHJKL"), (0x2c, "ZXCVBNM")];
+    Some(match key {
+        Key::Scan(code @ 0x02..=0x0b) => format!("Digit{}", (code - 1) % 10),
+        Key::Scan(code) => {
+            if let Some(letter) = LETTERS.iter().find_map(|(first, row)| {
+                code.checked_sub(*first)
+                    .and_then(|index| row.chars().nth(index as usize))
+            }) {
+                return Some(format!("Key{letter}"));
+            }
+            match code {
+                0x29 => "Backquote",
+                0x0c => "Minus",
+                0x0d => "Equal",
+                0x1a => "BracketLeft",
+                0x1b => "BracketRight",
+                0x27 => "Semicolon",
+                0x28 => "Quote",
+                0x2b => "Backslash",
+                0x33 => "Comma",
+                0x34 => "Period",
+                0x35 => "Slash",
+                0x56 => "IntlBackslash",
+                0x39 => "Space",
+                _ => return None,
+            }
+            .to_owned()
+        }
+        Key::Virtual(vk @ 0x70..=0x87) => format!("F{}", vk - 0x6f),
+        Key::Virtual(vk) => match vk {
+            0x21 => "PageUp",
+            0x22 => "PageDown",
+            0x23 => "End",
+            0x24 => "Home",
+            0x25 => "ArrowLeft",
+            0x26 => "ArrowUp",
+            0x27 => "ArrowRight",
+            0x28 => "ArrowDown",
+            0x2d => "Insert",
+            0x2e => "Delete",
+            _ => return None,
+        }
+        .to_owned(),
     })
 }
 
@@ -738,7 +790,101 @@ mod hotkey {
     }
 }
 
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(target_os = "macos")]
+mod hotkey {
+    //! A global shortcut on macOS, through Tauri's global-shortcut plugin (Carbon hot keys,
+    //! which need no accessibility permission). Registered on the main thread, as AppKit wants.
+
+    use super::{code_name, Shortcut};
+    use std::sync::{mpsc, Arc, Mutex, OnceLock};
+    use std::time::Duration;
+    use tauri::AppHandle;
+    use tauri_plugin_global_shortcut::{
+        Code, GlobalShortcutExt, Modifiers, Shortcut as HotKey, ShortcutState,
+    };
+
+    /// Set by the quick terminal when the app starts.
+    pub(super) static APP: OnceLock<AppHandle> = OnceLock::new();
+
+    type Press = Arc<Mutex<Box<dyn Fn() + Send>>>;
+
+    pub struct Listener {
+        on_press: Press,
+        current: Arc<Mutex<Option<HotKey>>>,
+    }
+
+    impl Listener {
+        pub fn start(on_press: impl Fn() + Send + 'static) -> Self {
+            Self {
+                on_press: Arc::new(Mutex::new(Box::new(on_press))),
+                current: Arc::new(Mutex::new(None)),
+            }
+        }
+
+        pub fn set(&self, shortcut: Option<Shortcut>) -> Result<(), String> {
+            let app = APP
+                .get()
+                .ok_or("The shortcut isn't ready yet. Try again.")?
+                .clone();
+            let wanted = match shortcut {
+                Some(shortcut) => {
+                    let code: Code = code_name(shortcut.key)
+                        .and_then(|name| name.parse().ok())
+                        .ok_or("This key can't be a shortcut here.")?;
+                    let mut modifiers = Modifiers::empty();
+                    for (on, modifier) in [
+                        (shortcut.ctrl, Modifiers::CONTROL),
+                        (shortcut.alt, Modifiers::ALT),
+                        (shortcut.shift, Modifiers::SHIFT),
+                        (shortcut.win, Modifiers::SUPER),
+                    ] {
+                        if on {
+                            modifiers |= modifier;
+                        }
+                    }
+                    Some(HotKey::new(Some(modifiers), code))
+                }
+                None => None,
+            };
+            let (reply, answer) = mpsc::channel();
+            let on_press = self.on_press.clone();
+            let current = self.current.clone();
+            let handle = app.clone();
+            app.run_on_main_thread(move || {
+                let shortcuts = handle.global_shortcut();
+                if let Some(old) = current.lock().ok().and_then(|mut current| current.take()) {
+                    let _ = shortcuts.unregister(old);
+                }
+                let result = match wanted {
+                    Some(hotkey) => shortcuts
+                        .on_shortcut(hotkey, move |_, _, event| {
+                            if event.state == ShortcutState::Pressed {
+                                if let Ok(press) = on_press.lock() {
+                                    press();
+                                }
+                            }
+                        })
+                        .map(|()| {
+                            if let Ok(mut current) = current.lock() {
+                                *current = Some(hotkey);
+                            }
+                        })
+                        .map_err(|_| {
+                            "Another app already uses this shortcut. Pick another one.".to_owned()
+                        }),
+                    None => Ok(()),
+                };
+                let _ = reply.send(result);
+            })
+            .map_err(|error| error.to_string())?;
+            answer
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap_or_else(|_| Err("The shortcut didn't answer.".to_owned()))
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 mod hotkey {
     use super::Shortcut;
 
@@ -758,6 +904,27 @@ mod hotkey {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_keys_back_for_macos() {
+        for text in [
+            "Ctrl+Backquote",
+            "Win+KeyT",
+            "Alt+Digit0",
+            "Ctrl+Digit1",
+            "Alt+F12",
+            "Ctrl+PageDown",
+            "Ctrl+Space",
+            "Ctrl+Slash",
+        ] {
+            let key = text.rsplit('+').next().unwrap();
+            assert_eq!(
+                code_name(parse(text).unwrap().key).as_deref(),
+                Some(key),
+                "{text}"
+            );
+        }
+    }
 
     #[test]
     fn names_keys_for_linux() {

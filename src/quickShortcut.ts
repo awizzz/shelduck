@@ -1,11 +1,15 @@
-import { isWindows } from "./platform";
+import { isWindows, platform } from "./platform";
 /**
  * Global shortcuts name physical keys, as `KeyboardEvent.code` does, so the key under
  * Escape stays that key on any layout: ` in QWERTY, ² in AZERTY. src-tauri/src/quick.rs
  * reads the same names.
  */
 
-export const defaultQuickShortcut = "Win+Backquote";
+// Cmd+` switches windows on macOS: the Mac default leaves it alone.
+export const defaultQuickShortcut = platform === "macos" ? "Ctrl+Backquote" : "Win+Backquote";
+
+/** False for Cmd+` on macOS, which the Mac copies before 3.6 saved as their default. */
+export const usableQuickShortcut = (shortcut: string, system = platform) => !(system === "macos" && shortcut === "Win+Backquote");
 
 const KEY = /^(?:Key[A-Z]|Digit[0-9]|F(?:[1-9]|1[0-9]|2[0-4])|Backquote|Minus|Equal|BracketLeft|BracketRight|Semicolon|Quote|Backslash|Comma|Period|Slash|IntlBackslash|Space|PageUp|PageDown|End|Home|Arrow(?:Left|Up|Right|Down)|Insert|Delete)$/;
 const MODIFIERS = ["Ctrl", "Alt", "Shift", "Win"] as const;
@@ -43,7 +47,7 @@ export function globalShortcutLabel(shortcut: string, layout?: ReadonlyMap<strin
   const printed = layout?.get(code);
   const key = printed && printed.trim() ? printed.toUpperCase() : US_LABELS[code] ?? code.replace(/^(?:Key|Digit)/, "");
   // Linux desktops call the Windows key Super.
-  return [...parts.map((part) => part === "Win" && !isWindows ? "Super" : part), key].join("+");
+  return [...parts.map((part) => part === "Win" && !isWindows ? (platform === "macos" ? "Cmd" : "Super") : part), key].join("+");
 }
 
 interface KeyboardLayoutApi {

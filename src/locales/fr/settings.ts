@@ -580,6 +580,30 @@ const settings: Record<string, string> = {
   "Its storage is full (100 KB).": "Son espace de stockage est plein (100 Ko).",
   "Couldn't start: {error}": "N’a pas pu démarrer : {error}",
   "It stopped with an error.": "Il s’est arrêté sur une erreur.",
+
+  // Settings > Service, for the people who run Shelduck's service.
+  "Computers that sent statistics each day, over the last {days} days": "Ordinateurs ayant envoyé des statistiques chaque jour, sur les {days} derniers jours",
+  "{day}: {computers}": "{day} : {computers}",
+  "Usage": "Utilisation",
+  "From the computers whose owners said yes to statistics. Each sends once a day, so a day's count is how many of them used Shelduck.": "D’après les ordinateurs dont les propriétaires ont accepté les statistiques. Chacun envoie une fois par jour : le compte d’une journée est donc le nombre d’entre eux qui ont utilisé Shelduck.",
+  "yesterday": "hier",
+  "today, so far": "aujourd’hui, pour l’instant",
+  "Nobody has sent statistics yet.": "Personne n’a encore envoyé de statistiques.",
+  "Reports": "Signalements",
+  "Nobody has reported an extension.": "Personne n’a signalé d’extension.",
+  "Remove the extension": "Retirer l’extension",
+  "Remove…": "Retirer…",
+  "{count} computer": "{count} ordinateur",
+  "{count} computers": "{count} ordinateurs",
+  "{count} extension in the registry": "{count} extension dans le registre",
+  "{count} extensions in the registry": "{count} extensions dans le registre",
+  "Service": "Service",
+  "Versions": "Versions",
+  "Systems": "Systèmes",
+  "Processors": "Processeurs",
+  "Languages": "Langues",
+  "Features turned on": "Fonctions activées",
+  "Only the people who run Shelduck see this.": "Seules les personnes qui gèrent Shelduck voient ceci.",
 };
 
 export default settings;

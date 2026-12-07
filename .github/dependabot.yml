@@ -20,8 +20,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-    # Patch releases together; a 0.x minor release can break, so each comes alone.
+    # Patch releases together; a 0.x minor release can break, so each comes alone, except
+    # the uutils commands, which share uucore and must move in one step.
     groups:
+      uutils:
+        patterns: ["uucore", "uu_*", "sed", "diffutils"]
       cargo:
         update-types: ["patch"]
     ignore:
@@ -31,6 +34,14 @@ updates:
       # windows-core has to match the version the windows crate is built on; they move together, by hand.
       - dependency-name: windows-core
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The shell's sed comes from the uutils project too, on uucore 0.12; the other commands
+      # wait for it, so the shell carries one uucore. jiff follows uucore's major version.
+      - dependency-name: "uucore"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "uu_*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: jiff
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"

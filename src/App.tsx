@@ -1070,6 +1070,18 @@ export default function App() {
   // The account signed in here, and settings kept in step through it. Like the sync file,
   // the main window does it; the newest settings win.
   const [account, setAccount] = useState(loadAccount);
+  // Whether this account runs the service, and its picture, as the service says today.
+  useEffect(() => {
+    if (!account || !savesSession || isTabsWindow) return;
+    service<{ login: string; avatarUrl: string; admin?: boolean }>("GET", "/account", { token: account.token })
+      .then((answer) => {
+        if (answer.admin === account.admin && answer.avatarUrl === account.avatarUrl) return;
+        const next = { ...account, avatarUrl: answer.avatarUrl, admin: answer.admin === true };
+        saveAccount(next);
+        setAccount(next);
+      })
+      .catch(() => undefined);
+  }, [account]);
   const changeAccount = useCallback((next: Account | null) => {
     saveAccount(next);
     setAccount(next);

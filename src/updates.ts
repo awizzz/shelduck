@@ -2,7 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { version } from "../package.json";
 import { t } from "./i18n";
 
-export type InstallKind = "installer" | "msi" | "appImage" | "manual";
+export type InstallKind = "installer" | "msi" | "appImage" | "macApp" | "manual";
 
 export interface UpdateInfo {
   version: string;

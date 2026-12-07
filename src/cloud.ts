@@ -14,12 +14,14 @@ export interface Account {
   token: string;
   login: string;
   avatarUrl: string;
+  /** Runs the service: sees usage, reports, and can remove extensions. */
+  admin?: boolean;
 }
 
 export function loadAccount(): Account | null {
   try {
     const stored = JSON.parse(localStorage.getItem(ACCOUNT_KEY) ?? "null") as Partial<Account> | null;
-    return stored && typeof stored.token === "string" && typeof stored.login === "string" ? { token: stored.token, login: stored.login, avatarUrl: stored.avatarUrl ?? "" } : null;
+    return stored && typeof stored.token === "string" && typeof stored.login === "string" ? { token: stored.token, login: stored.login, avatarUrl: stored.avatarUrl ?? "", admin: stored.admin === true } : null;
   } catch {
     return null;
   }

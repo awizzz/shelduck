@@ -31,7 +31,7 @@ Download the latest installer from [Releases](https://github.com/awizzz/shelduck
 Releases are not code-signed yet, so Windows SmartScreen may warn you the first time. Check the file against `SHA256SUMS.txt` from the same release before you continue:
 
 ```powershell
-Get-FileHash '.\Shelduck_3.5.1_x64-setup.exe' -Algorithm SHA256
+Get-FileHash '.\Shelduck_3.6.0_x64-setup.exe' -Algorithm SHA256
 ```
 
 With winget, which comes with Windows 11 and current Windows 10. `--scope user` picks the per-user setup and `--scope machine` the MSI, and `winget upgrade Awizz.Shelduck` follows new releases:
@@ -58,9 +58,9 @@ From the same [Releases](https://github.com/awizzz/shelduck/releases/latest) pag
 - `arm64` and `aarch64` versions of the three for 64-bit Arm machines
 
 ```sh
-sudo apt install ./Shelduck_3.5.1_amd64.deb
-sudo dnf install ./Shelduck-3.5.1-1.x86_64.rpm
-chmod +x Shelduck_3.5.1_amd64.AppImage && ./Shelduck_3.5.1_amd64.AppImage
+sudo apt install ./Shelduck_3.6.0_amd64.deb
+sudo dnf install ./Shelduck-3.6.0-1.x86_64.rpm
+chmod +x Shelduck_3.6.0_amd64.AppImage && ./Shelduck_3.6.0_amd64.AppImage
 ```
 
 To get updates with the rest of the system, add Shelduck's repository instead. On Debian, Ubuntu and their relatives:
@@ -84,13 +84,13 @@ Your login shell opens by default. Bash and zsh get shell integration (command b
 
 ### macOS
 
-New in 3.4, for Macs with Apple silicon: `Shelduck_<version>_aarch64.dmg` from the same [Releases](https://github.com/awizzz/shelduck/releases/latest) page. Drag Shelduck to Applications. It isn't signed by Apple yet, so the first start is refused; allow it in **System Settings → Privacy & Security** (Open Anyway), or run once:
+From the same [Releases](https://github.com/awizzz/shelduck/releases/latest) page: `Shelduck_<version>_aarch64.dmg` for Macs with Apple silicon, `Shelduck_<version>_x64.dmg` for Intel Macs. Drag Shelduck to Applications. It isn't signed by Apple yet, so the first start is refused; allow it in **System Settings → Privacy & Security** (Open Anyway), or run once:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Shelduck.app
 ```
 
-This build is checked by the CI on every change but hasn't been used much yet: tell us what goes wrong in an issue. What stays on Windows applies here too, and the quick terminal and the updater that installs by itself aren't there yet; the app says when a new version is out.
+Updates install themselves, as on Windows, once Shelduck is in a folder it can write to, like Applications. The quick terminal's shortcut is ``Ctrl+` `` there, since ``Cmd+` `` switches windows. The Mac build is checked by the CI on every change but hasn't been used much yet: tell us what goes wrong in an issue. What stays on Windows applies here too.
 
 ## The Shelduck shell
 
@@ -222,7 +222,7 @@ All of these except going to a tab by number, moving between panes and opening l
 
 ## What's next
 
-Next up: more for plugins, more languages, more of kitty's image protocol, and the quick terminal and self-installing updates on macOS. See the [roadmap](docs/roadmap.md), and open an issue for anything you'd like to see.
+Next up: more for plugins as their authors ask, more languages, and kitty's animations. See the [roadmap](docs/roadmap.md), and open an issue for anything you'd like to see.
 
 ## Build from source
 

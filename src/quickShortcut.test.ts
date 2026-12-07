@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { globalShortcutFromEvent, globalShortcutLabel, isGlobalShortcut } from "./quickShortcut";
+import { globalShortcutFromEvent, globalShortcutLabel, isGlobalShortcut, usableQuickShortcut } from "./quickShortcut";
 
 const press = (code: string, mods: { ctrl?: boolean; alt?: boolean; shift?: boolean; win?: boolean } = {}) =>
   ({ code, ctrlKey: !!mods.ctrl, altKey: !!mods.alt, shiftKey: !!mods.shift, metaKey: !!mods.win });
@@ -27,5 +27,13 @@ describe("global shortcuts", () => {
     expect(globalShortcutLabel("Win+Backquote")).toBe("Win+`");
     expect(globalShortcutLabel("Alt+Digit1")).toBe("Alt+1");
     expect(globalShortcutLabel("Win+ArrowDown")).toBe("Win+↓");
+  });
+});
+
+describe("the Mac's quick terminal shortcut", () => {
+  it("leaves Cmd+` to macOS, which switches windows with it", () => {
+    expect(usableQuickShortcut("Win+Backquote", "macos")).toBe(false);
+    expect(usableQuickShortcut("Ctrl+Backquote", "macos")).toBe(true);
+    expect(usableQuickShortcut("Win+Backquote", "windows")).toBe(true);
   });
 });

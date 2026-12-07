@@ -1138,7 +1138,9 @@ kbd { font: inherit; }
 .group__description { margin: -4px 0 10px; color: var(--text-3); font-size: 12px; line-height: 1.4; }
 .group__rows > .row,
 .group__rows > .shell-row,
-.group__rows > .profile-editor { background: var(--card); box-shadow: 0 0 0 1px color-mix(in oklab, var(--term-fg) 5%, transparent); }
+.group__rows > .profile-editor,
+.group__rows > .admin-usage,
+.group__rows > .extensions__search { background: var(--card); box-shadow: 0 0 0 1px color-mix(in oklab, var(--term-fg) 5%, transparent); }
 .group__rows > :first-child { border-top-left-radius: var(--radius-l); border-top-right-radius: var(--radius-l); }
 .group__rows > :last-child { border-bottom-left-radius: var(--radius-l); border-bottom-right-radius: var(--radius-l); }
 
@@ -1449,3 +1451,22 @@ kbd { font: inherit; }
   width: 6px !important;
 }
 :root[data-animation="off"] .terminal .xterm .scrollbar.vertical > .slider { transition: none; }
+
+/* Settings > Service: how many computers used Shelduck each day, and what's on them. */
+.admin-usage { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 24px; padding: 16px; }
+.admin-usage__figures { display: flex; gap: 24px; }
+.admin-usage__figures p { display: grid; margin: 0; }
+.admin-usage__figures strong { color: var(--text); font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.admin-usage__figures span { color: var(--text-3); font-size: 12px; }
+.admin-chart { flex: 1 1 320px; min-width: 0; margin: 0; }
+.admin-chart__bars { display: flex; align-items: flex-end; gap: 2px; height: 96px; border-bottom: 1px solid var(--line-strong); }
+.admin-chart__slot { display: flex; flex: 1 1 0; align-items: flex-end; height: 100%; min-width: 0; }
+.admin-chart__slot:hover .admin-chart__bar { background: color-mix(in oklab, var(--accent) 75%, var(--text)); }
+.admin-chart__bar { width: 100%; min-height: 1px; border-radius: 4px 4px 0 0; background: var(--accent); }
+.admin-chart__axis { display: flex; justify-content: space-between; margin-top: 4px; color: var(--text-3); font-size: 11px; }
+.admin-breakdown { display: grid; gap: 6px; width: 100%; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.admin-breakdown li { display: grid; grid-template-columns: minmax(80px, 160px) minmax(0, 1fr) 44px; align-items: center; gap: 10px; }
+.admin-breakdown__name { overflow: hidden; color: var(--text); white-space: nowrap; text-overflow: ellipsis; }
+.admin-breakdown__track { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.admin-breakdown__track > span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.admin-breakdown__share { color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; }
