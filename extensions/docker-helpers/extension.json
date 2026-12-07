@@ -1,0 +1,45 @@
+{
+  "id": "docker-helpers",
+  "name": "Docker helpers",
+  "version": "1.0.0",
+  "description": "Saved commands for containers and Compose, and containers that exit or turn unhealthy in color.",
+  "contributes": {
+    "savedCommands": [
+      {
+        "name": "Docker: all containers",
+        "command": "docker ps --all"
+      },
+      {
+        "name": "Docker: follow a container's logs",
+        "command": "docker logs -f --tail 100 {{container}}"
+      },
+      {
+        "name": "Docker: shell in a container",
+        "command": "docker exec -it {{container}} sh"
+      },
+      {
+        "name": "Compose: start in the background",
+        "command": "docker compose up -d"
+      },
+      {
+        "name": "Compose: stop",
+        "command": "docker compose down"
+      },
+      {
+        "name": "Docker: free disk space",
+        "command": "docker system df\ndocker system prune"
+      }
+    ],
+    "highlights": [
+      {
+        "text": "unhealthy",
+        "color": "red",
+        "notify": true
+      },
+      {
+        "text": "/Exited \\([1-9][0-9]*\\)/",
+        "color": "orange"
+      }
+    ]
+  }
+}

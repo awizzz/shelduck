@@ -1,0 +1,114 @@
+{
+  "id": "shelduck-themes",
+  "name": "Shelduck themes",
+  "version": "1.0.0",
+  "description": "Four more themes from the shelduck's estuary: Estuary and Saltmarsh for the dark, Mudflat and Sea fog for the light.",
+  "contributes": {
+    "themes": [
+      {
+        "name": "Estuary",
+        "scheme": "dark",
+        "accent": "#d9894a",
+        "background": "#102028",
+        "foreground": "#dfe6e3",
+        "cursor": "#e2574a",
+        "ansi": [
+          "#1a2f38",
+          "#e46b5f",
+          "#7fbf8e",
+          "#dcb468",
+          "#7fb0d6",
+          "#c996c0",
+          "#6fc1bb",
+          "#cdd6d3",
+          "#6e8590",
+          "#f38a7f",
+          "#9fd4ab",
+          "#ead08c",
+          "#a2c9e8",
+          "#dcb2d4",
+          "#92d6d0",
+          "#f0f3f1"
+        ]
+      },
+      {
+        "name": "Saltmarsh",
+        "scheme": "dark",
+        "accent": "#b8a14a",
+        "background": "#1b1f16",
+        "foreground": "#e3e3d3",
+        "cursor": "#e06a4c",
+        "ansi": [
+          "#262b1f",
+          "#e0715c",
+          "#a3c472",
+          "#e0c069",
+          "#8fb0c9",
+          "#c79bb5",
+          "#86c2a9",
+          "#d3d3c3",
+          "#737a66",
+          "#ee8f7c",
+          "#bdd88f",
+          "#ecd28a",
+          "#aac7dc",
+          "#dab5cb",
+          "#a3d6c0",
+          "#f2f2e6"
+        ]
+      },
+      {
+        "name": "Mudflat",
+        "scheme": "light",
+        "accent": "#8a5a2b",
+        "background": "#efe8dc",
+        "foreground": "#2a2118",
+        "cursor": "#b63a2a",
+        "ansi": [
+          "#2a2118",
+          "#a8321f",
+          "#3f6b2e",
+          "#7d5c09",
+          "#2f5b85",
+          "#844169",
+          "#1f6b68",
+          "#cfc6b6",
+          "#6b6052",
+          "#b23d2a",
+          "#467032",
+          "#846210",
+          "#386a98",
+          "#964d79",
+          "#24706d",
+          "#e4dccd"
+        ]
+      },
+      {
+        "name": "Sea fog",
+        "scheme": "light",
+        "accent": "#2f6f8f",
+        "background": "#e9eef0",
+        "foreground": "#1a2a33",
+        "cursor": "#c0392b",
+        "ansi": [
+          "#1a2a33",
+          "#b3352a",
+          "#2f6e45",
+          "#80600d",
+          "#2a5f93",
+          "#87417a",
+          "#146e74",
+          "#c3ccd0",
+          "#5f6f78",
+          "#ba4030",
+          "#34744d",
+          "#826310",
+          "#336ea3",
+          "#984d8a",
+          "#177278",
+          "#dfe6e9"
+        ]
+      }
+    ]
+  }
+}
