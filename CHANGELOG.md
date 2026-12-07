@@ -11,7 +11,6 @@ Updates for the .deb and .rpm packages, and a quick terminal that KDE stops aski
 ### Fixed
 
 - on Wayland, KDE Plasma asked for the quick terminal's shortcut every time Shelduck started, and again whenever a quick terminal setting changed. Shelduck now tells the desktop who it is, and keeps the shortcut you already accepted. KDE asks one last time after this update. The extra entries the old versions left in System Settings → Shortcuts can be removed
-- on Linux, after apt or dnf updated Shelduck, opening it while it still ran in the notification area brought back the old version, even after closing every window. It now starts the new one
 
 ## 3.6.0
 

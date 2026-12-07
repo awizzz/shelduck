@@ -25,7 +25,7 @@ mod upload;
 mod windows;
 mod wsl;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 #[tauri::command]
@@ -64,44 +64,8 @@ fn windows_build() -> Option<u32> {
 
 /// A second launch (Explorer's "Open in Shelduck", or the app started again)
 /// opens a tab in this window instead of a second copy of the app.
-/// The executable a package update put in place of the one this copy started from. Linux
-/// keeps the old file running and names it "… (deleted)" once apt or dnf replaced it.
-fn replaced_executable(running: &Path) -> Option<PathBuf> {
-    let path = PathBuf::from(running.to_str()?.strip_suffix(" (deleted)")?);
-    path.is_file().then_some(path)
-}
-
-/// Starts `executable` with this launch's arguments, once this copy has quit (or it would
-/// hand the launch back here).
-fn relaunch(executable: &Path, args: &[String], cwd: &str) -> std::io::Result<()> {
-    std::process::Command::new("sh")
-        .args([
-            "-c",
-            "sleep 1; cd \"$1\" 2>/dev/null; shift; exec \"$@\"",
-            "sh",
-            cwd,
-        ])
-        .arg(executable)
-        .args(args.iter().skip(1))
-        .spawn()
-        .map(|_| ())
-}
-
 fn open_from_second_launch(app: &AppHandle, args: Vec<String>, cwd: String) {
-    // Only the notification area icon left: the launch gets a window of its own. If the
-    // package was updated meanwhile, the new version starts instead, or this old copy would
-    // go on answering every launch until the next restart of the session.
-    if windows::launch_target(app).is_none() {
-        let updated = std::env::current_exe()
-            .ok()
-            .and_then(|running| replaced_executable(&running));
-        if let Some(executable) = updated {
-            if relaunch(&executable, &args, &cwd).is_ok() {
-                app.exit(0);
-                return;
-            }
-        }
-    }
+    // Only the notification area icon left: the launch gets a window of its own.
     let Some(window) = windows::launch_target(app) else {
         let folder = launcher::folder_argument(&args, Path::new(&cwd));
         let transfer = serde_json::json!({ "kind": "launch", "folder": folder.map(|path| path.display().to_string()) });
@@ -264,26 +228,4 @@ fn context() -> tauri::Context {
         context.config_mut().identifier = portable::IDENTIFIER.to_owned();
     }
     context
-}
-
-#[cfg(test)]
-mod tests {
-    use super::replaced_executable;
-
-    #[test]
-    fn finds_the_executable_an_update_put_in_place() {
-        let installed =
-            std::env::temp_dir().join(format!("shelduck-replaced-{}", std::process::id()));
-        std::fs::write(&installed, b"new").unwrap();
-        let running = format!("{} (deleted)", installed.display());
-        assert_eq!(
-            replaced_executable(running.as_ref()),
-            Some(installed.clone())
-        );
-        // Still the file it started from: nothing replaced it.
-        assert_eq!(replaced_executable(&installed), None);
-        std::fs::remove_file(&installed).unwrap();
-        // Replaced, then removed: nothing to start.
-        assert_eq!(replaced_executable(running.as_ref()), None);
-    }
 }
