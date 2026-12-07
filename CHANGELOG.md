@@ -15,6 +15,10 @@ Shelduck's own extensions, a page to run the service, and more of macOS and of k
 
 - Dependabot proposes the uutils commands in one step, once the shell's sed is on the same version
 
+### Security
+
+- serde_json 1.0.157, for two problems found in reading untrusted JSON (RUSTSEC-2026-0649, RUSTSEC-2026-0650)
+
 ## 3.5.1
 
 Scroll bars that look like part of the app.
