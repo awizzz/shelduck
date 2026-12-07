@@ -8,6 +8,9 @@ import { isWindows, platform } from "./platform";
 // Cmd+` switches windows on macOS: the Mac default leaves it alone.
 export const defaultQuickShortcut = platform === "macos" ? "Ctrl+Backquote" : "Win+Backquote";
 
+/** False for Cmd+` on macOS, which the Mac copies before 3.6 saved as their default. */
+export const usableQuickShortcut = (shortcut: string, system = platform) => !(system === "macos" && shortcut === "Win+Backquote");
+
 const KEY = /^(?:Key[A-Z]|Digit[0-9]|F(?:[1-9]|1[0-9]|2[0-4])|Backquote|Minus|Equal|BracketLeft|BracketRight|Semicolon|Quote|Backslash|Comma|Period|Slash|IntlBackslash|Space|PageUp|PageDown|End|Home|Arrow(?:Left|Up|Right|Down)|Insert|Delete)$/;
 const MODIFIERS = ["Ctrl", "Alt", "Shift", "Win"] as const;
 

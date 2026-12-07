@@ -7,7 +7,7 @@ import type { AppearancePreferences } from "./types";
  * (a command that runs), the background image (heavy), the sync file itself, and what this
  * computer agreed to: syncing through the account, and sending usage counts.
  */
-const LOCAL_ONLY = ["explorerMenu", "pathCommand", "windowsTerminalProfile", "startingFolder", "workingDirectory", "fileOpener", "fileOpenerCommand", "backgroundImage", "syncFile", "cloudSync", "usageReports"] as const satisfies ReadonlyArray<keyof AppearancePreferences>;
+const LOCAL_ONLY = ["explorerMenu", "pathCommand", "windowsTerminalProfile", "startingFolder", "workingDirectory", "fileOpener", "fileOpenerCommand", "backgroundImage", "quickTerminalShortcut", "syncFile", "cloudSync", "usageReports"] as const satisfies ReadonlyArray<keyof AppearancePreferences>;
 
 const STATE_KEY = "shelduck.sync.v1";
 

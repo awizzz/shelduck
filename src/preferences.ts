@@ -1,6 +1,6 @@
 import { formerDefaultAccents, normalizeThemeId, resolveTheme, type TerminalTheme } from "./themes";
 import { isCustomTheme, MAX_CUSTOM_THEMES } from "./themeImport";
-import { defaultQuickShortcut, isGlobalShortcut } from "./quickShortcut";
+import { defaultQuickShortcut, isGlobalShortcut, usableQuickShortcut } from "./quickShortcut";
 import { sanitizeLooks } from "./looks";
 import { currentProfileId } from "./profiles";
 import { sanitizeSavedCommands } from "./savedCommands";
@@ -255,7 +255,7 @@ export function sanitizePreferences(value: unknown): AppearancePreferences {
     longCommandSeconds: Math.round(numberIn(value.longCommandSeconds, defaultPreferences.longCommandSeconds, 3, 3_600)),
     checkForUpdates: booleanFrom(value.checkForUpdates, defaultPreferences.checkForUpdates),
     quickTerminal: booleanFrom(value.quickTerminal, defaultPreferences.quickTerminal),
-    quickTerminalShortcut: typeof value.quickTerminalShortcut === "string" && value.quickTerminalShortcut.length <= 48 && isGlobalShortcut(value.quickTerminalShortcut) ? value.quickTerminalShortcut : defaultPreferences.quickTerminalShortcut,
+    quickTerminalShortcut: typeof value.quickTerminalShortcut === "string" && value.quickTerminalShortcut.length <= 48 && isGlobalShortcut(value.quickTerminalShortcut) && usableQuickShortcut(value.quickTerminalShortcut) ? value.quickTerminalShortcut : defaultPreferences.quickTerminalShortcut,
     quickTerminalHeight: numberIn(value.quickTerminalHeight, defaultPreferences.quickTerminalHeight, 0.25, 0.9),
     quickTerminalHideOnBlur: booleanFrom(value.quickTerminalHideOnBlur, defaultPreferences.quickTerminalHideOnBlur),
     quickTerminalKeepRunning: booleanFrom(value.quickTerminalKeepRunning, defaultPreferences.quickTerminalKeepRunning),
