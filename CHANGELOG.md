@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.6.0
+
+Shelduck's own extensions, a page to run the service, and more of macOS and of kitty's images.
+
+### Added
+
+- six extensions made by Shelduck, in Settings > Extensions: four more themes from the estuary (Estuary, Saltmarsh, Mudflat, Sea fog), Git and Docker saved commands, highlights for logs, a plugin that tells you when a command of 10 seconds or more fails and runs the last failure again from the palette, and one that copies the last command you ran. Their source is in the repository's `extensions` folder, to start your own from
+- on macOS, updates install themselves, the quick terminal works (``Ctrl+` `` by default, since ``Cmd+` `` switches windows), and there's a disk image for Intel Macs
+- kitty images read from files on your computer, as `kitten icat` sends them, and programs can clear every image they showed. SSH panes don't read local files
+- Settings > Service, for whoever runs Shelduck's service: computers that sent statistics each day, what they run, reports about extensions, and removing an extension
+
+### Changed
+
+- Dependabot proposes the uutils commands in one step, once the shell's sed is on the same version
+
 ## 3.5.1
 
 Scroll bars that look like part of the app.

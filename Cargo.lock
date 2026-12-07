@@ -4920,7 +4920,7 @@ dependencies = [
 
 [[package]]
 name = "shelduck"
-version = "3.5.1"
+version = "3.6.0"
 dependencies = [
  "ashpd",
  "base64 0.23.1",
@@ -4951,7 +4951,7 @@ dependencies = [
 
 [[package]]
 name = "shelduck-sh"
-version = "3.5.1"
+version = "3.6.0"
 dependencies = [
  "crossterm",
  "ctrlc",
