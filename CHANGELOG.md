@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.5.1
+
+Scroll bars that look like part of the app.
+
+### Changed
+
+- the terminal's scroll bar is a thin pill against the edge of the pane, out of the text's way, and widens under the pointer. Settings, the palette, menus and the tab list scroll with the same pill, on Windows and on Linux
+
 ## 3.5.0
 
 Extensions and plugins, an account to sync your settings, and usage statistics if you say yes.
