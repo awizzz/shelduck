@@ -5,11 +5,12 @@ import { unzlibSync, zlibSync } from "fflate";
  * chafa use. xterm.js ignores APC sequences, but it draws iTerm2 inline images (OSC 1337),
  * so each kitty image is turned into one of those before the output reaches it. What this
  * covers: images sent in the output (in one go or in chunks), PNG or raw RGB/RGBA, zlib
- * compressed or not, shown at once or later by id, at a size in cells, with or without
- * moving the cursor, and the queries programs send to find out whether images work.
- * Not covered: images read from files or shared memory, deleting images, animation and
- * Unicode placeholders. Those requests are answered with an error, as kitty would for a
- * terminal that can't.
+ * compressed or not; PNG, JPEG and GIF files on this computer (`t=f`, and `t=t` temporary
+ * files, deleted once read), which `kitten icat` sends; shown at once or later by id, at a
+ * size in cells, with or without moving the cursor; deleting every image; and the queries
+ * programs send to find out whether images work. Not covered: shared memory, deleting one
+ * image, animation and Unicode placeholders. Those requests are answered with an error, as
+ * kitty would for a terminal that can't.
  */
 
 const START = "\x1b_G";
@@ -26,8 +27,18 @@ interface Pending {
 }
 
 export interface KittyGraphics {
-  /** The output with kitty images turned into iTerm2 ones. A sequence cut at the end of a chunk waits for the next. */
-  transform: (chunk: string) => string;
+  /**
+   * The output with kitty images turned into iTerm2 ones. A sequence cut at the end of a chunk
+   * waits for the next. An image read from a file makes it a promise: what follows waits for it.
+   */
+  transform: (chunk: string) => string | Promise<string>;
+}
+
+export interface KittyHost {
+  /** Reads an image file on this computer, as base64; a temporary one is deleted once read. Absent where files aren't this computer's (SSH). */
+  readFile?: (path: string, temporary: boolean) => Promise<string>;
+  /** Takes every image off the screen. */
+  clearImages?: () => void;
 }
 
 function parseKeys(control: string): Record<string, string> {
@@ -135,7 +146,7 @@ function inlineImage(image: Uint8Array, keys: Record<string, string>): string {
  * A converter for one pane. `reply` sends answers back to the program, as if typed:
  * kitty answers requests that carry an image id, unless told to be quiet.
  */
-export function kittyGraphics(reply: (data: string) => void): KittyGraphics {
+export function kittyGraphics(reply: (data: string) => void, host: KittyHost = {}): KittyGraphics {
   let carry = "";
   let pending: Pending | null = null;
   const images = new Map<string, Uint8Array>();
@@ -155,8 +166,23 @@ export function kittyGraphics(reply: (data: string) => void): KittyGraphics {
     if (images.size > MAX_IMAGES) images.delete(images.keys().next().value!);
   };
 
+  /** What a finished transmission shows, once its bytes are an image. */
+  const shown = (keys: Record<string, string>, image: Uint8Array | string, action: string, id: string | undefined): string => {
+    if (typeof image === "string") {
+      answer(keys, image);
+      return "";
+    }
+    if (image.length > MAX_BYTES) {
+      answer(keys, "EFBIG:image too large");
+      return "";
+    }
+    keep(id, image);
+    answer(keys, "OK");
+    return action === "T" ? inlineImage(image, keys) : "";
+  };
+
   /** The text one APC G sequence turns into. */
-  const handle = (body: string): string => {
+  const handle = (body: string): string | Promise<string> => {
     const separator = body.indexOf(";");
     const control = separator < 0 ? body : body.slice(0, separator);
     const payload = separator < 0 ? "" : body.slice(separator + 1);
@@ -194,22 +220,30 @@ export function kittyGraphics(reply: (data: string) => void): KittyGraphics {
       answer(keys, "OK");
       return inlineImage(image, keys);
     }
-    if (action === "t" || action === "T") {
-      const image = decode(keys, whole);
-      if (typeof image === "string") {
-        answer(keys, image);
+    if ((action === "t" || action === "T") && (keys.t === "f" || keys.t === "t")) {
+      if (!host.readFile || (keys.f ?? "32") !== "100") {
+        answer(keys, "EINVAL:only PNG, JPEG and GIF files on this computer can be read");
         return "";
       }
-      if (image.length > MAX_BYTES) {
-        answer(keys, "EFBIG:image too large");
+      let path: string;
+      try {
+        path = new TextDecoder().decode(base64ToBytes(whole));
+      } catch {
+        answer(keys, "EINVAL:the file name could not be read");
         return "";
       }
-      keep(id, image);
-      answer(keys, "OK");
-      return action === "T" ? inlineImage(image, keys) : "";
+      return host.readFile(path, keys.t === "t")
+        .then((data) => shown(keys, base64ToBytes(data), action, id))
+        .catch((error: unknown) => shown(keys, `ENOENT:${String(error instanceof Error ? error.message : error).replace(/[\x00-\x1f;]/g, " ").slice(0, 200)}`, action, id));
     }
-    // Deleting, frames and animation: nothing to do with an inline image.
-    if (action !== "d") answer(keys, "EINVAL:not supported");
+    if (action === "t" || action === "T") return shown(keys, decode(keys, whole), action, id);
+    // Delete every image on the screen (`d=a`, `d=A`, or no target); one image can't be taken
+    // off alone once xterm.js has drawn it. Frames and animation: nothing to show.
+    if (action === "d") {
+      if (!keys.d || keys.d === "a" || keys.d === "A") host.clearImages?.();
+      return "";
+    }
+    answer(keys, "EINVAL:not supported");
     return "";
   };
 
@@ -218,7 +252,11 @@ export function kittyGraphics(reply: (data: string) => void): KittyGraphics {
       let text = carry + chunk;
       carry = "";
       if (!text.includes("\x1b")) return text;
-      let out = "";
+      // Mostly strings; a promise for an image read from a file, which what follows waits for.
+      const parts: Array<string | Promise<string>> = [];
+      const joined = () => parts.some((part) => typeof part !== "string")
+        ? Promise.all(parts).then((done) => done.join(""))
+        : parts.join("");
       for (;;) {
         const start = text.indexOf(START);
         if (start < 0) {
@@ -226,18 +264,21 @@ export function kittyGraphics(reply: (data: string) => void): KittyGraphics {
           const tail = text.lastIndexOf("\x1b");
           if (tail >= 0 && tail >= text.length - START.length + 1 && START.startsWith(text.slice(tail))) {
             carry = text.slice(tail);
-            return out + text.slice(0, tail);
+            parts.push(text.slice(0, tail));
+            return joined();
           }
-          return out + text;
+          parts.push(text);
+          return joined();
         }
         const end = text.indexOf(END, start + START.length);
         if (end < 0) {
           carry = text.slice(start);
           // A sequence that never ends must not hold the output back forever.
           if (carry.length > MAX_BYTES * 1.4) carry = "";
-          return out + text.slice(0, start);
+          parts.push(text.slice(0, start));
+          return joined();
         }
-        out += text.slice(0, start) + handle(text.slice(start + START.length, end));
+        parts.push(text.slice(0, start), handle(text.slice(start + START.length, end)));
         text = text.slice(end + END.length);
       }
     },

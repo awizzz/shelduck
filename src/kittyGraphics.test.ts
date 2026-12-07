@@ -1,6 +1,12 @@
 import { unzlibSync, zlibSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { encodePng, kittyGraphics } from "./kittyGraphics";
+import { encodePng, kittyGraphics as makeGraphics, type KittyHost } from "./kittyGraphics";
+
+/** The converter, for output that never reads a file: every answer is a string. */
+const kittyGraphics = (reply: (data: string) => void, host?: KittyHost) => {
+  const graphics = makeGraphics(reply, host);
+  return { transform: (chunk: string) => graphics.transform(chunk) as string };
+};
 
 const APC = (body: string) => `\x1b_G${body}\x1b\\`;
 const PNG = encodePng(new Uint8Array([255, 0, 0, 255]), 1, 1, 4);
@@ -53,7 +59,7 @@ describe("kitty images", () => {
     expect(graphics.transform(APC("i=31,s=1,v=1,a=q,t=d,f=24;AAAA"))).toBe("");
     graphics.transform(APC(`a=T,f=100,i=7,q=1;${png64}`));
     graphics.transform(APC("a=T,f=100,i=8,t=f;L3RtcC9pbWFnZS5wbmc="));
-    expect(replies).toEqual(["\x1b_Gi=31;OK\x1b\\", "\x1b_Gi=8;EINVAL:only images sent in the output are supported\x1b\\"]);
+    expect(replies).toEqual(["\x1b_Gi=31;OK\x1b\\", "\x1b_Gi=8;EINVAL:only PNG, JPEG and GIF files on this computer can be read\x1b\\"]);
   });
 
   it("shows an image sent earlier by id, and keeps the cursor when asked", () => {
@@ -67,5 +73,30 @@ describe("kitty images", () => {
   it("leaves other output alone", () => {
     const text = "\x1b]0;title\x07\x1b[1mbold\x1b[0m \x1b_Xnot graphics\x1b\\";
     expect(kittyGraphics(() => undefined).transform(text)).toBe(text);
+  });
+});
+
+describe("kitty images from files", () => {
+  it("reads PNG files on this computer and waits for them, in order", async () => {
+    const asked: Array<[string, boolean]> = [];
+    const graphics = makeGraphics(() => undefined, { readFile: async (path, temporary) => { asked.push([path, temporary]); return png64; } });
+    const path = toBase64(new TextEncoder().encode("/tmp/tty-graphics-protocol-x.png"));
+    const out = graphics.transform(`a${APC(`a=T,f=100,t=t;${path}`)}b`);
+    expect(typeof out).not.toBe("string");
+    const text = await out;
+    expect(text.startsWith("a") && text.endsWith("b")).toBe(true);
+    expect(shown(text)?.[2]).toBe(png64);
+    expect(asked).toEqual([["/tmp/tty-graphics-protocol-x.png", true]]);
+  });
+
+  it("refuses files where there's no reading them, and clears every image when asked", () => {
+    const replies: string[] = [];
+    let cleared = 0;
+    const graphics = makeGraphics((data) => replies.push(data), { clearImages: () => { cleared++; } });
+    expect(graphics.transform(APC("a=T,f=100,t=f,i=4;L2V0Yy9wYXNzd2Q="))).toBe("");
+    expect(replies[0]).toMatch(/^\x1b_Gi=4;EINVAL/);
+    graphics.transform(APC("a=d,d=A"));
+    graphics.transform(APC("a=d,d=i,i=4"));
+    expect(cleared).toBe(1);
   });
 });

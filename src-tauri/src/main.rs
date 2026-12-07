@@ -8,6 +8,7 @@ mod extension;
 mod files;
 mod former;
 mod history;
+mod images;
 mod integration;
 mod launcher;
 mod platform;
@@ -209,6 +210,7 @@ fn main() {
             upload::upload_files,
             profiles::home_folder,
             extension::read_extension_folder,
+            images::read_image_file,
             pty::attach_session,
             windows::move_tab,
             windows::window_under_cursor,
