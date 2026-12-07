@@ -31,7 +31,7 @@ libc = "0.2"
 
 # The quick terminal's shortcut: grabbed from X11, or bound through the desktop's portal on Wayland.
 [target.'cfg(target_os = "linux")'.dependencies]
-ashpd = { version = "0.13", default-features = false, features = ["tokio", "global_shortcuts"] }
+ashpd = { version = "0.14", default-features = false, features = ["tokio", "global_shortcuts"] }
 futures-util = { version = "0.3", default-features = false }
 tokio = { version = "1", features = ["sync", "macros"] }
 x11rb = "0.14"
